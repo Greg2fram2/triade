@@ -208,7 +208,7 @@ const TEAM=[{main:'#4f8ff7',dark:'#1f4fa8',light:'#a9c8ff'},{main:'#e5534b',dark
 const TYPES={
   grunt:{name:'Grunt',cost:50,wood:0,hp:130,dmg:13,range:20,minRange:0,cd:.75,speed:62,train:1.0,sight:190,desc:'Bouclier en défense'},
   archer:{name:'Archer',cost:40,wood:20,hp:60,dmg:15,range:160,minRange:0,cd:.8,speed:58,train:1.2,sight:220,desc:'Tire de loin'},
-  cavalry:{name:'Cavalier',cost:70,wood:0,hp:105,dmg:18,range:24,minRange:0,cd:.75,speed:135,train:1.5,sight:260,charge:62,desc:'Rapide, percute'},
+  cavalry:{name:'Cavalier',cost:70,wood:0,hp:90,dmg:18,range:24,minRange:0,cd:.75,speed:135,train:1.5,sight:260,charge:50,desc:'Rapide, percute'},
   catapult:{name:'Catapulte',cost:70,wood:50,hp:110,dmg:55,range:260,minRange:112,splash:46,cd:2.7,speed:42,train:2.0,sight:290,desc:'Zone, pas au contact'},
   peon:{name:'Paysan',cost:40,wood:0,hp:45,dmg:0,range:0,minRange:0,cd:1,speed:62,train:1.2,sight:85,desc:'Récolte or et bois'}
 };
@@ -455,9 +455,9 @@ function attack(u,t){
   const T=TYPES[u.type],p=posOf(t,u),charge=u.type==='cavalry'&&u.run>100&&!t.isBase;
   u.cd=T.cd;u.atk=.35;if(Math.abs(p.x-u.x)>1)u.face=Math.sign(p.x-u.x);
   if(charge){ /* la collision : gros choc, cible repoussée et sonnée */
-    const d=Math.hypot(t.x-u.x,t.y-u.y)||1;u.run=0;t.stun=.6;t.x=clamp(t.x+(t.x-u.x)/d*22,EDGE[0]+2,EDGE[1]-2);t.y=clamp(t.y+(t.y-u.y)/d*22,LT,LB);
+    const d=Math.hypot(t.x-u.x,t.y-u.y)||1;u.run=0;t.stun=.35;t.x=clamp(t.x+(t.x-u.x)/d*22,EDGE[0]+2,EDGE[1]-2);t.y=clamp(t.y+(t.y-u.y)/d*22,LT,LB);
     emit(['c',Math.round(t.x),Math.round(t.y),26]);damage('cavalry',u.side,t,T.charge);
-    for(const e of S.units)if(e.side!==u.side&&!e.dead&&e!==t&&Math.hypot(e.x-t.x,e.y-t.y)<30){e.stun=.4;damage('cavalry',u.side,e,T.charge*.3)}
+    for(const e of S.units)if(e.side!==u.side&&!e.dead&&e!==t&&Math.hypot(e.x-t.x,e.y-t.y)<30){damage('cavalry',u.side,e,T.charge*.2)}
   }else if(u.type==='grunt'||u.type==='cavalry'){damage(u.type,u.side,t,T.dmg);emit(['s','hit'])}
   else if(u.type==='archer'){S.proj.push({k:'arrow',src:'archer',side:u.side,x:u.x+u.face*10,y:u.y-12,t,dmg:T.dmg,sp:460,id:++S.uid});emit(['s','bow'])}
   else{ /* la catapulte vise là où la cible sera, à peu près */
