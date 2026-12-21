@@ -2,7 +2,7 @@
 
 Mini RTS 1v1 en ligne, dans le navigateur : https://greg2fram2.github.io/triade/
 
-Tu ne contrôles pas tes unités, seulement ta stratégie : quoi recruter, quoi récolter, quand fortifier le château, attaquer, défendre ou déclencher la Furie.
+Tu ne contrôles pas tes unités, seulement ta stratégie : quoi recruter, débloquer et améliorer, quoi récolter, quand fortifier le château, attaquer, défendre ou déclencher la Furie.
 
 Aucun bonus de dégâts entre unités, les contres viennent du comportement :
 
@@ -10,8 +10,11 @@ Aucun bonus de dégâts entre unités, les contres viennent du comportement :
 - **Archer** : tire de loin et recule devant les grunts, fragile au contact.
 - **Cavalier** : esquive la moitié des flèches au galop, percute et sonne sa cible. Une fois arrêté, il est vulnérable.
 - **Catapulte** : dégâts de zone, portée supérieure aux tours. Ne tire ni au contact ni dans une mêlée, et rate souvent ce qui bouge.
+- **Dragon** : vole, crache du feu en zone. Seuls les archers peuvent le toucher (ni les autres unités, ni les tours).
 - **Paysan** : rapporte l'or et le bois. Les gisements s'épuisent, il faut aller de plus en plus loin.
 
-La rivière ralentit tout le monde et casse l'élan des cavaliers. L'or coule de plus en plus vite, mort subite à 3:00.
+Au départ, seulement paysans et grunts. Trois technologies à acheter : archers + catapultes, cavaliers, dragons. Chaque unité peut passer au niveau 2 (+15 % de vie et de dégâts). À partir du niveau 2, le château a des douves qui blessent grunts et cavaliers au pied des murs.
 
-Technique : une seule page statique. L'hôte simule la partie, l'invité reçoit l'état 20 fois par seconde en WebRTC (PeerJS, copie locale dans `peerjs.min.js`). Les réglages sont en haut du script de `index.html` (`TYPES`, `NODES`, `DEF`, `SUDDEN`...). Si le format des messages change, augmenter `VERSION`.
+La rivière ralentit tout le monde sauf les dragons et casse l'élan des cavaliers. L'or coule de plus en plus vite, mort subite à 3:00.
+
+Technique : une seule page statique. L'hôte simule la partie, l'invité reçoit l'état 20 fois par seconde en WebRTC (PeerJS, copie locale dans `peerjs.min.js`). Les réglages sont en haut du script de `index.html` (`TYPES`, `TECH`, `LVCOST`, `NODES`, `DEF`, `SUDDEN`...). Si le format des messages change, augmenter `VERSION`.
