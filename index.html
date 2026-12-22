@@ -133,7 +133,7 @@ kbd{display:none}.card{padding:16px}.card h2{font-size:32px}.army{gap:2px 6px;fl
           <li><b>Archers</b> : tirent de loin. Au corps à corps, leurs flèches font moitié moins mal.</li>
           <li><b>Cavaliers</b> : esquivent les flèches au galop et percutent, mais cibles faciles une fois arrêtés.</li>
           <li><b>Catapultes</b> : dégâts de zone, redoutables sur les cibles immobiles. Elles visent le château de plus loin que ses tours, mais ne tirent pas au contact. Attention, leurs boulets blessent aussi tes propres troupes.</li>
-          <li><b>Dragons</b> : volent, crachent du feu, et seuls les archers et les tours du château peuvent les toucher. Au niveau 2, leur souffle embrase toute une zone.</li>
+          <li><b>Dragons</b> : volent, crachent du feu, et seuls les archers et les tours du château peuvent les toucher. Au niveau 2, leur souffle touche aussi les voisins de la cible.</li>
           <li><b>Paysans</b> : rapportent l'or et le bois. Ils ne meurent pas, mais courent se cacher dès qu'un ennemi approche.</li>
           <li><b>Alerte milice</b> : tes paysans deviennent des grunts qui défendent le camp, et là ils peuvent mourir. Après 5 s sans combat, les survivants reprennent le travail.</li>
           <li><b>Repos</b> : une unité immobile, hors combat, regagne doucement sa vie.</li>
@@ -220,7 +220,7 @@ const TYPES={
   archer:{name:'Archer',cost:40,wood:20,hp:60,dmg:15,range:160,minRange:0,cd:.8,speed:58,train:1.2,sight:220,desc:'Tire de loin'},
   cavalry:{name:'Cavalier',cost:70,wood:0,hp:90,dmg:18,range:24,minRange:0,cd:.75,speed:135,train:1.5,sight:260,charge:50,desc:'Rapide, percute'},
   catapult:{name:'Catapulte',cost:70,wood:50,hp:110,dmg:55,range:260,siege:350,minRange:112,splash:46,cd:2.7,speed:42,train:2.0,sight:290,desc:'Zone, pas au contact'},
-  dragon:{name:'Dragon',cost:125,wood:60,hp:290,dmg:26,range:75,minRange:0,cd:1,speed:80,train:3.0,sight:240,splash:48,desc:'Vole : seuls les archers et les tours le touchent'},
+  dragon:{name:'Dragon',cost:125,wood:60,hp:290,dmg:26,range:75,minRange:0,cd:1,speed:80,train:3.0,sight:240,splash:28,desc:'Vole : seuls les archers et les tours le touchent'},
   peon:{name:'Paysan',cost:40,wood:0,hp:45,dmg:0,range:0,minRange:0,cd:1,speed:62,train:1.2,sight:85,desc:'Récolte or et bois'}
 };
 const ORDER=['peon','grunt','archer','catapult','cavalry','dragon'],ARMY=ORDER.slice(1);

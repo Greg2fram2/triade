@@ -10,7 +10,7 @@ Aucun bonus de dégâts entre unités, les contres viennent du comportement :
 - **Archer** : tire de loin et recule devant les grunts, gêné au contact : dégâts divisés par deux, et il rate un cavalier sur deux même arrêté.
 - **Cavalier** : esquive la moitié des flèches au galop, percute et sonne sa cible. Une fois arrêté, il est vulnérable.
 - **Catapulte** : dégâts de zone, boulet lent et précis sur les cibles immobiles, qui blesse aussi ses propres troupes. Contre un château, elle tire de plus loin que les tours. Ne tire ni au contact ni dans une mêlée, et rate souvent ce qui bouge.
-- **Dragon** : vole, crache du feu (sur toute une zone au niveau 2). Seuls les archers et les tours du château peuvent le toucher.
+- **Dragon** : vole, crache du feu (au niveau 2, touche aussi les voisins de la cible). Seuls les archers et les tours du château peuvent le toucher.
 - **Paysan** : rapporte l'or et le bois. Il ne meurt pas : il court se cacher au château quand un ennemi approche et ressort quand la voie est libre. Les gisements s'épuisent, il faut aller de plus en plus loin.
 
 Au départ, seulement paysans et grunts. Trois technologies à acheter : archers + catapultes, cavaliers, dragons. Chaque unité peut passer au niveau 2 (+15 % de vie et de dégâts). À partir du niveau 2, le château a des douves qui blessent grunts et cavaliers au pied des murs.
