@@ -2,18 +2,20 @@
 
 Mini RTS 1v1 en ligne, dans le navigateur : https://greg2fram2.github.io/triade/
 
-Tu ne contrôles pas tes unités, seulement ta stratégie : quoi recruter, débloquer et améliorer, quoi récolter, quand fortifier le château, attaquer, défendre ou déclencher la Furie.
+Tu ne contrôles pas tes unités, seulement ta stratégie : quoi recruter, débloquer et améliorer, quoi récolter, quand fortifier le château, attaquer, défendre ou sonner l'alerte milice.
 
 Aucun bonus de dégâts entre unités, les contres viennent du comportement :
 
 - **Grunt** : costaud. En défense et immobile, son bouclier bloque 75 % des dégâts de flèches.
-- **Archer** : tire de loin et recule devant les grunts, fragile au contact.
+- **Archer** : tire de loin et recule devant les grunts, gêné au contact : dégâts divisés par deux, et il rate un cavalier sur deux même arrêté.
 - **Cavalier** : esquive la moitié des flèches au galop, percute et sonne sa cible. Une fois arrêté, il est vulnérable.
 - **Catapulte** : dégâts de zone, portée supérieure aux tours. Ne tire ni au contact ni dans une mêlée, et rate souvent ce qui bouge.
-- **Dragon** : vole, crache du feu en zone. Seuls les archers et les tours du château peuvent le toucher.
+- **Dragon** : vole, crache du feu (sur toute une zone au niveau 2). Seuls les archers et les tours du château peuvent le toucher.
 - **Paysan** : rapporte l'or et le bois. Il ne meurt pas : il court se cacher au château quand un ennemi approche et ressort quand la voie est libre. Les gisements s'épuisent, il faut aller de plus en plus loin.
 
 Au départ, seulement paysans et grunts. Trois technologies à acheter : archers + catapultes, cavaliers, dragons. Chaque unité peut passer au niveau 2 (+15 % de vie et de dégâts). À partir du niveau 2, le château a des douves qui blessent grunts et cavaliers au pied des murs.
+
+**Alerte milice** : tous les paysans deviennent des grunts qui défendent le camp, sans suivre l'ordre d'attaque. Ils peuvent mourir. Après 5 s sans combat pour tout le groupe, les survivants redeviennent paysans. Recharge : 30 s.
 
 La rivière ralentit tout le monde sauf les dragons et casse l'élan des cavaliers. L'or coule de plus en plus vite, mort subite à 3:00.
 
