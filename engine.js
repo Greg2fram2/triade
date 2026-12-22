@@ -75,7 +75,7 @@ function fortify(i){const s=S.sides[i],D=DEF[s.def+1];if(!D||!canPay(s,D.g,D.w))
 function spawn(i,t){
   const T=TYPES[t],d=i?-1:1,P=t==='peon',hp=T.hp*hpMul(i,t);
   S.units.push({id:++S.uid,side:i,type:t,x:EDGE[i]+d*12,y:MID+(rnd()-.5)*90,py:MID+(rnd()-.5)*(P?120:230),hp,max:hp,moat:0,cd:rnd()*.4,atk:0,walk:rnd()*6,face:d,dead:false,hitT:0,
-    still:0,calm:9,hide:0,scared:false,run:0,stun:0,vx:0,vy:0,shield:false,carry:0,load:0,job:null,node:-1,work:0,working:false});
+    flee:false,still:0,calm:9,hide:0,scared:false,run:0,stun:0,vx:0,vy:0,shield:false,carry:0,load:0,job:null,node:-1,work:0,working:false});
   if(!P)S.sides[i].trained++;
 }
 
@@ -175,7 +175,15 @@ function updPeon(u,dt){
     if(u.work>=WORK){u.work=0;u.load=Math.min(S.nodes[u.node],CARRY+(isLv2(me,'peon')?CARRY2:0));S.nodes[u.node]-=u.load;u.carry=n.k==='g'?1:2}}
   else moveTo(u,n.x,n.y+(u.id%5-2)*8,T.speed,dt);
 }
+/* ordre de défense : les cavaliers avancés décrochent, même en pleine mêlée, et galopent jusqu'à la ligne */
+const FALLBACK=70; /* au-delà de cette avance sur la ligne de défense, un cavalier prend la fuite */
+const lineX=(side,off)=>RALLY[side]+(side?-off:off);
+function orderChanged(s){
+  if(s.stance===s.was)return;const back=s.was==='attack'&&s.stance==='defend';s.was=s.stance;
+  for(const u of S.units)if(u.side===s.i&&u.type==='cavalry')u.flee=back&&(s.i?RALLY[1]-u.x:u.x-RALLY[0])>FALLBACK;
+}
 function updSoldier(u,dt){
+  if(u.flee){const x=lineX(u.side,-55);if(Math.abs(u.x-x)>25){moveTo(u,x,MID+(u.py-MID)*.5,TYPES.cavalry.speed,dt);return}u.flee=false}
   const T=TYPES[u.type],me=S.sides[u.side],dir=u.side?-1:1,t=findTarget(u),rg=reach(u);
   if(t){
     const d=hyp(t.x-u.x,t.y-u.y),look=()=>{u.face=Math.sign(t.x-u.x)||u.face};
@@ -277,6 +285,7 @@ function aiThink(i){
 function update(dt){
   S.t+=dt;S.tick++;
   for(const s of S.sides){
+    orderChanged(s);
     s.gold+=income(s)*dt;
     if(s.queue.length){s.trainT+=dt;if(s.trainT>=TYPES[s.queue[0]].train){spawn(s.i,s.queue.shift());s.trainT=0}}else s.trainT=0;
     if(s.ai&&!s.bot){s.think-=dt;if(s.think<=0){s.think=(S.demo?DIFF.normal:DIFF[S.diff]).think*(s.i===0?1:1);aiThink(s.i)}}

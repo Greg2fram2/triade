@@ -132,7 +132,7 @@ kbd{display:none}.card{padding:16px}.card h2{font-size:32px}.army{gap:2px 6px;fl
         <ul class="rules">
           <li><b>Grunts</b> : costauds. En défense, à l'arrêt, leur bouclier bloque 90 % des flèches et 70 % des boulets.</li>
           <li><b>Archers</b> : tirent de loin. Au corps à corps, leurs flèches font moitié moins mal.</li>
-          <li><b>Cavaliers</b> : esquivent les flèches au galop et percutent, mais cibles faciles une fois arrêtés.</li>
+          <li><b>Cavaliers</b> : esquivent les flèches au galop et percutent, mais cibles faciles une fois arrêtés. En passant en défense, ceux qui sont avancés décrochent aussitôt.</li>
           <li><b>Catapultes</b> : dégâts de zone, redoutables sur les cibles immobiles. Elles visent le château de plus loin que ses tours, mais ne tirent pas au contact. Attention, leurs boulets blessent aussi tes propres troupes.</li>
           <li><b>Dragons</b> : volent, crachent du feu, et seuls les archers et les tours du château peuvent les toucher. Au niveau 2, leur souffle touche aussi les voisins de la cible.</li>
           <li><b>Paysans</b> : rapportent l'or et le bois. Ils ne meurent pas, mais courent au château dès qu'un ennemi approche. Chaque réfugié accélère les tirs des tours de 12 %.</li>
@@ -209,8 +209,8 @@ kbd{display:none}.card{padding:16px}.card h2{font-size:32px}.army{gap:2px 6px;fl
 </div>
 
 <script src="peerjs.min.js"></script>
-<script src="engine.js?v=9"></script>
-<script src="bot.js?v=9"></script>
+<script src="engine.js?v=10"></script>
+<script src="bot.js?v=10"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -633,7 +633,7 @@ function act(a,v){
 }
 
 /* ---------- réseau : l'hôte simule, l'invité affiche ---------- */
-const PRE='triade-rts-',VERSION=9,SNAP=.05,DELAY=.11,TIMEOUT=7000;
+const PRE='triade-rts-',VERSION=10,SNAP=.05,DELAY=.11,TIMEOUT=7000;
 const PEER_OPTS=window.PEER_OPTS||{config:{iceServers:[
   {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
   {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'}};
@@ -793,7 +793,7 @@ addEventListener('beforeunload',e=>{if(net.role==='host'&&net.joined&&!net.left)
 let pool=null,jobId=0,solo=null;const waiting=new Map();
 function makePool(){
   pool=[];const n=clamp((navigator.hardwareConcurrency||4)-2,1,6);
-  try{for(let k=0;k<n;k++){const w=new Worker('worker.js?v=9');w.onmessage=e=>{const f=waiting.get(e.data.id);waiting.delete(e.data.id);if(f)f(e.data.r)};w.onerror=()=>{pool=[];for(const f of waiting.values())f(null);waiting.clear()};pool.push(w)}}catch(e){pool=[]}
+  try{for(let k=0;k<n;k++){const w=new Worker('worker.js?v=10');w.onmessage=e=>{const f=waiting.get(e.data.id);waiting.delete(e.data.id);if(f)f(e.data.r)};w.onerror=()=>{pool=[];for(const f of waiting.values())f(null);waiting.clear()};pool.push(w)}}catch(e){pool=[]}
 }
 function solve(view,i,jobs){
   if(!pool)makePool();

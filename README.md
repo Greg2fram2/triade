@@ -8,7 +8,7 @@ Aucun bonus de dégâts entre unités, les contres viennent du comportement :
 
 - **Grunt** : costaud. En défense et immobile, son bouclier bloque 90 % des dégâts de flèches et 70 % des boulets.
 - **Archer** : tire de loin et recule devant les grunts, gêné au contact : dégâts divisés par deux, et il rate un cavalier sur deux même arrêté.
-- **Cavalier** : esquive la moitié des flèches au galop, percute et sonne sa cible. Une fois arrêté, il est vulnérable.
+- **Cavalier** : esquive la moitié des flèches au galop, percute et sonne sa cible. Une fois arrêté, il est vulnérable. En passant en défense, les cavaliers avancés décrochent aussitôt.
 - **Catapulte** : dégâts de zone, boulet lent et précis sur les cibles immobiles, qui blesse aussi ses propres troupes. Sa portée dépasse un peu celle des tours. Ne tire ni au contact ni dans une mêlée, et rate souvent ce qui bouge.
 - **Dragon** : vole, crache du feu (au niveau 2, touche aussi les voisins de la cible). Seuls les archers et les tours du château peuvent le toucher.
 - **Paysan** : rapporte l'or et le bois. Il ne meurt pas : il court se cacher au château quand un ennemi approche et ressort quand la voie est libre. Les gisements s'épuisent, il faut aller de plus en plus loin.
