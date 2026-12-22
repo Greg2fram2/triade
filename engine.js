@@ -1,0 +1,295 @@
+/* Triade : moteur du jeu, sans affichage. Utilisé par la page, et par l'IA dans ses propres fils de calcul. */
+const W=1200,H=490,LT=75,LB=415,MID=245;
+const EDGE=[142,W-142],RALLY=[300,W-300],ZONE=250;
+const TEAM=[{main:'#4f8ff7',dark:'#1f4fa8',light:'#a9c8ff'},{main:'#e5534b',dark:'#922520',light:'#ffaaa4'}];
+/* Aucun bonus de dégâts entre unités : une flèche ou un rocher fait mal pareil à tout le monde.
+   Les contres viennent de la portée, de la vitesse, de la collision, du bouclier et de la distance minimale. */
+const TYPES={
+  grunt:{name:'Grunt',cost:50,wood:0,hp:130,dmg:13,range:20,minRange:0,cd:.75,speed:62,train:1.0,sight:190,desc:'Bouclier en défense'},
+  archer:{name:'Archer',cost:40,wood:20,hp:60,dmg:15,range:160,minRange:0,cd:.8,speed:58,train:1.2,sight:220,desc:'Tire de loin'},
+  cavalry:{name:'Cavalier',cost:70,wood:0,hp:90,dmg:18,range:24,minRange:0,cd:.75,speed:135,train:1.5,sight:260,charge:50,desc:'Rapide, percute'},
+  catapult:{name:'Catapulte',cost:70,wood:50,hp:110,dmg:55,range:260,minRange:112,splash:46,cd:2.7,speed:42,train:2.0,sight:290,desc:'Zone, pas au contact'},
+  dragon:{name:'Dragon',cost:125,wood:60,hp:290,dmg:26,range:75,minRange:0,cd:1,speed:80,train:3.0,sight:240,splash:28,desc:'Vole : seuls les archers et les tours le touchent'},
+  peon:{name:'Paysan',cost:40,wood:0,hp:45,dmg:0,range:0,minRange:0,cd:1,speed:62,train:1.2,sight:85,desc:'Récolte or et bois'}
+};
+const ORDER=['peon','grunt','archer','catapult','cavalry','dragon'],ARMY=ORDER.slice(1);
+/* technologies : au départ, seulement paysans et grunts */
+const TECH={tir:{name:'Archers et catapultes',g:100,w:50,units:['archer','catapult']},cav:{name:'Cavaliers',g:100,w:40,units:['cavalry']},drake:{name:'Dragons',g:150,w:110,units:['dragon']}};
+const TKEYS=Object.keys(TECH),TOF={};for(const k of TKEYS)for(const u of TECH[k].units)TOF[u]=k;
+/* niveau 2 d'une unité : vaut aussi pour celles déjà sur le terrain */
+const LV2={hp:1.4,range:1.3,dmg:1.3,rate:1.2}, /* grunt : vie ; archer : portée ; cavalier : dégâts et charge ; catapulte : cadence */
+  LVCOST={peon:[60,30],grunt:[80,40],archer:[80,60],catapult:[100,80],cavalry:[90,50],dragon:[150,120]},CARRY2=5; /* paysan : 10 par voyage, puis 15 ; dragon : souffle de zone */
+const FEAR=115,CLEAR=170,HIDE=2; /* paysans : distance qui fait peur, distance jugée sûre, temps minimum à l'abri (s) */
+const REST=2.5,HEAL=.03; /* soin : après 2,5 s immobile et hors combat, 3 % de vie par seconde */
+const MOAT=46,MOAT_DMG=6,MOAT_CD=.5; /* douves (château niveau 2) : distance au mur, dégâts, intervalle */
+const BASEMULT={grunt:1,archer:.35,cavalry:.6,catapult:1.3,dragon:.6,tower:0}; /* contre la pierre des châteaux */
+const SHIELD=.1,SHIELD_ROCK=.3,DODGE=.5,LEAD=.1; /* bouclier levé : 10 % des dégâts de flèche, 30 % des boulets ; cavalier au galop : 50 % des flèches ratent */
+/* défense du château : les tours couvrent la ligne de défense, tuent un grunt en 3 tirs, et portent un peu moins loin que les catapultes (260).
+   cd = temps entre deux salves, raccourci par chaque paysan réfugié à l'intérieur (GARRISON). */
+const DEF=[{g:0,w:0,range:230,n:1,dmg:45,cd:1.5},{g:80,w:80,range:236,n:1,dmg:45,cd:1.05},{g:120,w:140,range:242,n:2,dmg:45,cd:1.4},{g:160,w:200,range:248,n:2,dmg:45,cd:1.05}],DEF_HP=250,GARRISON=.12;
+const CARRY=10,WORK=1.6,BASE_INC=6,START_PEONS=3,HARV=['Or','Mixte','Bois'],HARV_W=[0,.45,1];
+/* gisements, symétriques gauche/droite ; m = indice du gisement miroir */
+const NODES=[
+  {k:'g',x:285,y:72,r:28,amt:500,m:1},{k:'g',x:915,y:72,r:28,amt:500,m:0},
+  {k:'w',x:285,y:418,r:30,amt:500,m:3},{k:'w',x:915,y:418,r:30,amt:500,m:2},
+  {k:'w',x:440,y:160,r:26,amt:600,m:5},{k:'w',x:760,y:160,r:26,amt:600,m:4},
+  {k:'g',x:440,y:330,r:25,amt:600,m:7},{k:'g',x:760,y:330,r:25,amt:600,m:6},
+  {k:'g',x:600,y:245,r:27,amt:1000,m:8},{k:'w',x:600,y:70,r:30,amt:500,m:9},{k:'w',x:600,y:420,r:30,amt:500,m:10}];
+const ROCKS=[{x:528,y:245,r:17},{x:672,y:245,r:17}],RIVER=[576,624],MUD=.6;
+const DIFF={easy:{label:'Facile',inc:.85,think:1.5,smart:.35},normal:{label:'Normal',inc:1,think:.7,smart:.75},hard:{label:'Difficile',inc:1.2,think:.4,smart:.95},expert:{label:'Expert',inc:1,think:9,smart:1}};
+const MAXQ=5,BASE_HP=1400,MAXPOP=40,SUDDEN=180,SUDDEN_DPS=15;
+const boom=()=>1+S.t/120; /* l'or coule de plus en plus vite */
+
+const CLOSE=34,CLOSE_DMG=.5; /* archer gêné par un ennemi au contact : distance, dégâts */
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let rnd=Math.random; /* remplacé par un générateur à graine dans les simulations de l'IA */
+const hyp=(a,b)=>Math.sqrt(a*a+b*b);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+
+/* ---------- state ---------- */
+let S;
+function mkSide(i,ai){return{i,ai,gold:180,wood:80,def:0,harv:1,tech:0,lv:0,stance:'defend',queue:[],trainT:0,want:null,wait:0,think:rnd(),trained:0,kills:0,
+  base:{side:i,isBase:true,hp:BASE_HP,max:BASE_HP,edge:EDGE[i],cd:0}}}
+/* mode : demo (fond du menu), solo (contre l'ordi), host (simule la partie), guest (affiche ce que l'hôte envoie) */
+function newGame(mode,diff='normal'){
+  S={mode,diff,demo:mode==='demo',t:0,tick:0,n:0,count:mode==='demo'?0:3,over:false,winner:null,paused:false,by:0,units:[],proj:[],fx:[],uid:0,nodes:NODES.map(n=>n.amt),
+    sides:[mkSide(0,mode==='demo'),mkSide(1,mode==='demo'||mode==='solo')]};
+  if(diff==='expert')S.sides[1].bot=true;
+  if(mode!=='guest')for(let k=0;k<START_PEONS;k++){spawn(0,'peon');spawn(1,'peon')}
+}
+/* paysans réfugiés au château : ils accélèrent les tirs des tours */
+const garrison=i=>{let n=0;for(const u of S.units)if(u.side===i&&u.hide>0)n++;return n},fireRate=n=>1+GARRISON*n;
+const bonus=s=>s.ai&&S.mode==='solo'?DIFF[S.diff].inc:1;
+const income=s=>BASE_INC*boom()*bonus(s);
+const canPay=(s,g,w)=>s.gold>=g&&s.wood>=w;
+const hasTech=(s,k)=>!!(s.tech>>TKEYS.indexOf(k)&1),open_=(s,t)=>!TOF[t]||hasTech(s,TOF[t]),isLv2=(s,t)=>!!(s.lv>>ORDER.indexOf(t)&1);
+const lvOf=(i,t)=>isLv2(S.sides[i],t),hpMul=(i,t)=>t==='grunt'&&lvOf(i,t)?LV2.hp:1,reach=u=>TYPES[u.type].range*(u.type==='archer'&&lvOf(u.side,'archer')?LV2.range:1);
+function learn(i,k){const s=S.sides[i],T=TECH[k];if(hasTech(s,k)||!canPay(s,T.g,T.w))return false;s.gold-=T.g;s.wood-=T.w;s.tech|=1<<TKEYS.indexOf(k);return true}
+function levelUp(i,t){const s=S.sides[i],[g,w]=LVCOST[t];if(!open_(s,t)||isLv2(s,t)||!canPay(s,g,w))return false;s.gold-=g;s.wood-=w;s.lv|=1<<ORDER.indexOf(t);
+  if(t==='grunt')for(const u of S.units)if(u.side===i&&u.type===t){u.hp*=LV2.hp;u.max*=LV2.hp}return true}
+const pop=i=>S.units.reduce((a,u)=>a+(u.side===i),0)+S.sides[i].queue.length;
+function enqueue(i,t){const s=S.sides[i],T=TYPES[t];if(!open_(s,t)||s.queue.length>=MAXQ||!canPay(s,T.cost,T.wood)||pop(i)>=MAXPOP)return false;s.gold-=T.cost;s.wood-=T.wood;s.queue.push(t);return true}
+function fortify(i){const s=S.sides[i],D=DEF[s.def+1];if(!D||!canPay(s,D.g,D.w))return false;s.gold-=D.g;s.wood-=D.w;s.def++;s.base.max+=DEF_HP;s.base.hp+=DEF_HP;return true}
+function spawn(i,t){
+  const T=TYPES[t],d=i?-1:1,P=t==='peon',hp=T.hp*hpMul(i,t);
+  S.units.push({id:++S.uid,side:i,type:t,x:EDGE[i]+d*12,y:MID+(rnd()-.5)*90,py:MID+(rnd()-.5)*(P?120:230),hp,max:hp,moat:0,cd:rnd()*.4,atk:0,walk:rnd()*6,face:d,dead:false,hitT:0,
+    still:0,calm:9,hide:0,scared:false,run:0,stun:0,vx:0,vy:0,shield:false,carry:0,load:0,job:null,node:-1,work:0,working:false});
+  if(!P)S.sides[i].trained++;
+}
+
+/* ---------- combat ---------- */
+function damage(src,side,tgt,amount){
+  if(tgt.isBase){tgt.hp=Math.max(0,tgt.hp-amount*BASEMULT[src]);tgt.hitT=.15;return}
+  if(tgt.dead||tgt.type==='peon')return; /* les paysans ne meurent pas, ils fuient */
+  tgt.calm=0;
+  if(tgt.shield&&(src==='archer'||src==='tower'||src==='catapult')){amount*=src==='catapult'?SHIELD_ROCK:SHIELD;emit(['s','tink'])}
+  else if(amount>=25)text(tgt.x,tgt.y-34,'-'+Math.round(amount),'#ffd34d',amount>=45?16:13);
+  tgt.hp-=amount;tgt.hitT=.12;
+  if(tgt.hp<=0){tgt.dead=true;if(side!==tgt.side)S.sides[side].kills++;
+    emit(['d',Math.round(tgt.x),Math.round(tgt.y),tgt.side,tgt.face]);
+  }
+}
+function text(x,y,s,col,sz){emit(['t',Math.round(x),Math.round(y),s,col,sz])}
+/* effets visuels et sonores : la page remplace play() ; l'hôte les transmet aussi à l'invité */
+let outbox=[],play=()=>{},onOver=()=>{};
+function emit(e){if(S.mode==='sim')return;play(e);if(S.mode==='host')outbox.push(e)}
+const posOf=(t,u)=>t.isBase?{x:t.edge,y:clamp(u.y,MID-70,MID+70)}:t;
+const galloping=u=>u.type==='cavalry'&&u.run>90;
+function attack(u,t){
+  const T=TYPES[u.type],pw=u.type==='cavalry'&&lvOf(u.side,'cavalry')?LV2.dmg:1,p=posOf(t,u),charge=u.type==='cavalry'&&u.run>100&&!t.isBase;
+  u.cd=u.type==='catapult'&&lvOf(u.side,'catapult')?T.cd/LV2.rate:T.cd;u.atk=.35;if(Math.abs(p.x-u.x)>1)u.face=Math.sign(p.x-u.x);
+  if(charge){ /* la collision : gros choc, cible repoussée et sonnée */
+    const d=hyp(t.x-u.x,t.y-u.y)||1;u.run=0;t.stun=.35;t.x=clamp(t.x+(t.x-u.x)/d*22,EDGE[0]+2,EDGE[1]-2);t.y=clamp(t.y+(t.y-u.y)/d*22,LT,LB);
+    emit(['c',Math.round(t.x),Math.round(t.y),26]);damage('cavalry',u.side,t,T.charge*pw);
+    for(const e of S.units)if(e.side!==u.side&&!e.dead&&e!==t&&e.type!=='dragon'&&e.type!=='peon'&&hyp(e.x-t.x,e.y-t.y)<30){damage('cavalry',u.side,e,T.charge*pw*.2)}
+  }else if(u.type==='grunt'||u.type==='cavalry'){damage(u.type,u.side,t,T.dmg*pw);emit(['s','hit'])}
+  else if(u.type==='dragon'){const zone=isLv2(S.sides[u.side],'dragon')?T.splash:0; /* niveau 2 : le souffle embrase toute une zone */
+    emit(['f',Math.round(u.x+u.face*20),Math.round(u.y-FLY-7),Math.round(p.x),Math.round(p.y-4),zone]);damage('dragon',u.side,t,T.dmg*pw);
+    if(zone)for(const e of S.units)if(e.side!==u.side&&!e.dead&&e!==t&&e.type!=='dragon'&&hyp(e.x-p.x,e.y-p.y)<zone)damage('dragon',u.side,e,T.dmg*pw*.7)}
+  else if(u.type==='archer'){const close=S.units.some(e=>e.side!==u.side&&!e.dead&&(e.type==='grunt'||e.type==='cavalry')&&hyp(e.x-u.x,e.y-u.y)<CLOSE); /* gêné au corps à corps */
+    S.proj.push({k:'arrow',src:'archer',side:u.side,x:u.x+u.face*10,y:u.y-12,t,close,dmg:T.dmg*pw*(close?CLOSE_DMG:1),sp:460,id:++S.uid});emit(['s','bow'])}
+  else{ /* la catapulte vise là où la cible sera, à peu près */
+    const e=9,d0=hyp(p.x-u.x,p.y-u.y),dur=Math.max(.75,d0/210); /* boulet lent : précis sur une cible immobile, facile à éviter en courant */
+    const tx=t.isBase?p.x+(u.side?-15:15):p.x+t.vx*dur*LEAD+(rnd()-.5)*2*e,ty=p.y+(t.isBase?0:t.vy*dur*LEAD)+(rnd()-.5)*2*e;
+    S.proj.push({k:'rock',side:u.side,x0:u.x,y0:u.y-24,tx,ty,t:0,dur,h:Math.max(40,d0*.35),dmg:T.dmg*pw,splash:T.splash,id:++S.uid})}
+}
+const FLY=36; /* altitude du dragon à l'écran */
+function allyNear(side,e){for(const o of S.units)if(o.side===side&&!o.dead&&o.type!=='peon'){const x=o.x-e.x,y=o.y-e.y;if(x*x+y*y<1764)return true}return false}
+function findTarget(u){
+  const T=TYPES[u.type],def=S.sides[u.side].stance==='defend';let best=null,bs=1e9;
+  const wall=def&&u.type==='grunt',far=Math.max(T.sight,reach(u)+45); /* en défense les grunts tiennent la ligne derrière leur bouclier, et n'interceptent que ce qui vient au contact */
+  const arch=u.type==='archer',cat=T.minRange>0,lo=def?(u.side===0?-1e9:RALLY[1]-ZONE):-1e9,hi=def?(u.side===0?RALLY[0]+ZONE:1e9):1e9,us=S.units;
+  for(let k=0;k<us.length;k++){const e=us[k];
+    if(e.side===u.side||e.dead||e.type==='peon'||e.type==='dragon'&&!arch||e.x>=hi||e.x<=lo)continue; /* seuls les archers touchent un dragon ; en défense on ne quitte pas sa zone */
+    const mx=wall?(e.type==='grunt'||e.type==='cavalry'?200:70):far,dx=e.x-u.x,dy=e.y-u.y;if(dx>mx||dx<-mx)continue;
+    const d2=dx*dx+dy*dy;if(d2>mx*mx)continue;const d=Math.sqrt(d2);
+    let s=d;
+    if(cat){if(d<T.minRange)s+=500;else if(allyNear(u.side,e))continue} /* pas de tir dans la mêlée : elle toucherait les siens */
+    if(arch&&(e.shield||galloping(e)))s+=60;
+    if(e.type==='dragon')s-=60;
+    if(s<bs){bs=s;best=e}
+  }
+  return best;
+}
+/* déplacement avec contournement des obstacles (gisements, rochers) et rivière qui ralentit */
+function moveTo(u,tx,ty,sp,dt){
+  const dx=tx-u.x,dy=ty-u.y,d=hyp(dx,dy);if(d<1)return;
+  if(u.type==='dragon'){const s=Math.min(d,sp*dt);u.x+=dx/d*s;u.y+=dy/d*s;u.moving=true;if(Math.abs(dx)>2)u.face=Math.sign(dx);return} /* il vole */
+  if(u.x>RIVER[0]&&u.x<RIVER[1]){sp*=MUD;u.run=0}
+  const s=Math.min(d,sp*dt);let nx=u.x+dx/d*s,ny=u.y+dy/d*s;
+  for(let i=0;i<NODES.length+ROCKS.length;i++){
+    let o;if(i<NODES.length){if(S.nodes[i]<=0)continue;o=NODES[i]}else o=ROCKS[i-NODES.length];
+    const ox=nx-o.x,R=o.r+6;if(ox>=R||ox<=-R)continue;const oy=ny-o.y;if(ox*ox+oy*oy>=R*R)continue;
+    const q=hyp(ox,oy)||1,ax=ox/q,ay=oy/q;let px=-ay,py=ax,dt2=px*dx+py*dy;
+    if(Math.abs(dt2)<d*.08)dt2=(Math.abs(py)>.3?py:px)*(o.y<LT+5?1:o.y>LB-5?-1:u.id%2?1:-1); /* pile en face : on choisit un côté et on s'y tient */
+    if(dt2<0){px=-px;py=-py}nx=o.x+ax*R+px*s;ny=o.y+ay*R+py*s;
+  }
+  u.x=nx;u.y=ny;u.moving=true;if(Math.abs(dx)>2)u.face=Math.sign(dx);
+}
+
+/* paysan : va au gisement le plus proche du château, récolte, rapporte ; fuit si un soldat approche */
+function pickNode(u){
+  const me=S.sides[u.side],P=S.units.filter(o=>o.side===u.side&&o.type==='peon'&&!o.dead&&o!==u);
+  const near=k=>{let b=-1,bd=1e9;NODES.forEach((n,i)=>{if(n.k!==k||S.nodes[i]<=0||danger(u.side,n.x,n.y,CLEAR))return;const d=Math.abs(n.x-EDGE[u.side])+Math.abs(n.y-u.y)*.1;if(d<bd){bd=d;b=i}});return b};
+  const want=P.filter(o=>o.job==='w').length<HARV_W[me.harv]*(P.length+1)-.3?'w':'g';
+  u.node=near(want);u.job=want;if(u.node<0){u.job=want==='w'?'g':'w';u.node=near(u.job)}
+}
+function danger(side,x,y,d){const us=S.units;for(let k=0;k<us.length;k++){const e=us[k];if(e.side===side||e.dead||e.type==='peon')continue;const a=e.x-x;if(a>=d||a<=-d)continue;const b=e.y-y;if(a*a+b*b<d*d)return true}return false}
+function updPeon(u,dt){
+  const T=TYPES.peon,home=EDGE[u.side],me=S.sides[u.side],atHome=Math.abs(u.x-home)<14;u.working=false;
+  if(u.carry&&atHome){const load=u.load,v=load*bonus(me);if(u.carry===1)me.gold+=v;else me.wood+=v;
+    if(u.side===0||S.mode!=='solo')text(u.x,u.y-26,'+'+load,u.carry===1?'#ffd34d':'#b9e08a',13);u.carry=0;u.node=-1}
+  if(u.hide>0){ /* à l'abri : il ressort quand la voie est libre */
+    u.hide-=dt;if(u.hide>0)return;
+    if(danger(u.side,home,MID,CLEAR)){u.hide=.4;return}
+    pickNode(u);if(u.node<0){u.hide=.6;return}u.scared=false;
+  }
+  if(!u.scared&&danger(u.side,u.x,u.y,FEAR)){u.scared=true;u.work=0}
+  if(u.scared){if(atHome){u.hide=HIDE;return}moveTo(u,home,MID+(u.py-MID)*.6,T.speed*1.35,dt);return}
+  if(u.carry){moveTo(u,home,MID+(u.py-MID)*.8,T.speed,dt);return}
+  if(u.node<0||S.nodes[u.node]<=0){u.work=0;pickNode(u);if(u.node<0){if(atHome)u.hide=1;else moveTo(u,home,u.py,T.speed,dt);return}}
+  const n=NODES[u.node],d=hyp(n.x-u.x,n.y-u.y);
+  if(d<=n.r+10){u.working=true;u.face=Math.sign(n.x-u.x)||1;u.work+=dt;
+    if(u.work>=WORK){u.work=0;u.load=Math.min(S.nodes[u.node],CARRY+(isLv2(me,'peon')?CARRY2:0));S.nodes[u.node]-=u.load;u.carry=n.k==='g'?1:2}}
+  else moveTo(u,n.x,n.y+(u.id%5-2)*8,T.speed,dt);
+}
+function updSoldier(u,dt){
+  const T=TYPES[u.type],me=S.sides[u.side],dir=u.side?-1:1,t=findTarget(u),rg=reach(u);
+  if(t){
+    const d=hyp(t.x-u.x,t.y-u.y),look=()=>{u.face=Math.sign(t.x-u.x)||u.face};
+    if(T.minRange&&d<T.minRange){moveTo(u,u.x-dir*30,u.y+(u.y<t.y?-10:10),T.speed*.6,dt);look()} /* trop près : la catapulte ne peut que reculer */
+    else if(u.type==='archer'&&d<85&&u.cd>.1&&t.type==='grunt'){moveTo(u,u.x-dir*30,u.y+(u.y<t.y?-8:8),T.speed*.65,dt);look()}
+    else if(d<=rg){if(u.cd<=0||u.type==='cavalry'&&u.run>100)attack(u,t);else look()}
+    else moveTo(u,t.x,t.y,T.speed,dt);
+  }else if(me.stance==='attack'){
+    const eb=S.sides[1-u.side].base,d=Math.abs(eb.edge-u.x);
+    if(d<=rg){if(u.cd<=0)attack(u,eb)}
+    else moveTo(u,eb.edge,u.py,T.speed,dt);
+  }else{
+    const rx=RALLY[u.side]+dir*{grunt:25,archer:-30,cavalry:-55,catapult:-75,dragon:-40}[u.type];
+    const ry=MID+(u.py-MID)*.5; /* ligne serrée : solide au contact, mais belle cible pour une catapulte */
+    const n=S.units.reduce((q,o)=>q+(o.side===u.side&&o.type===u.type),0),tol=6+n*1.8+(u.still>0?14:0); /* une fois en place, on ne bouge plus pour un coup d'épaule */
+    if(Math.abs(rx-u.x)>tol||Math.abs(ry-u.y)>tol)moveTo(u,rx,ry,T.speed,dt);
+    else u.face=dir;
+  }
+}
+function updUnit(u,dt0){
+  const me=S.sides[u.side],dt=dt0,x0=u.x,y0=u.y;
+  u.cd-=dt;u.atk-=dt;u.hitT-=dt;u.moving=false;
+  if(u.stun>0)u.stun-=dt0;else if(u.type==='peon')updPeon(u,dt);else updSoldier(u,dt);
+  if(u.moving){u.walk+=dt*TYPES[u.type].speed*(u.type==='cavalry'?.12:.25);u.still=0;if(u.x<RIVER[0]||u.x>RIVER[1])u.run+=hyp(u.x-x0,u.y-y0)}else{u.still+=dt0;u.run=0}
+  u.calm+=dt0;if(u.atk>0)u.calm=0;
+  if(u.hp<u.max&&u.still>REST&&u.calm>REST)u.hp=Math.min(u.max,u.hp+u.max*HEAL*dt0);
+  u.vx+=((u.x-x0)/dt0-u.vx)*.2;u.vy+=((u.y-y0)/dt0-u.vy)*.2;
+  u.shield=u.type==='grunt'&&me.stance==='defend'&&u.still>.2&&u.atk<=0&&u.stun<=0;
+  u.y=clamp(u.y,LT,LB);u.x=clamp(u.x,EDGE[0]+2,EDGE[1]-2);
+  const foe=S.sides[1-u.side];u.moat-=dt0;
+  if(foe.def>=2&&u.moat<=0&&(u.type==='grunt'||u.type==='cavalry')&&Math.abs(u.x-foe.base.edge)<MOAT){u.moat=MOAT_CD;emit(['m',Math.round(u.x),Math.round(u.y)]);damage('moat',foe.i,u,MOAT_DMG)}
+}
+function separate(){
+  const U=S.units,n=U.length;
+  for(let i=0;i<n;i++){const a=U[i];if(a.type==='peon')continue;const ba=a.type==='catapult'||a.type==='cavalry',fa=a.type==='dragon';
+    for(let j=i+1;j<n;j++){const b=U[j];if(a.side!==b.side)continue;
+      let dx=b.x-a.x;if(dx>=23||dx<=-23)continue;let dy=b.y-a.y;if(dy>=23||dy<=-23||b.type==='peon'||fa!==(b.type==='dragon'))continue;
+      const r=ba||b.type==='catapult'||b.type==='cavalry'?23:16;let d=Math.sqrt(dx*dx+dy*dy);if(d>=r)continue;
+      if(d<.01){dy=rnd()-.5;dx=rnd()-.5;d=hyp(dx,dy)}
+      const p=(r-d)/2;dx/=d;dy/=d;a.x-=dx*p*.4;a.y-=dy*p;b.x+=dx*p*.4;b.y+=dy*p;
+    }}
+}
+function updProj(p,dt){
+  if(p.k==='arrow'){
+    const tp=posOf(p.t,p);const dx=tp.x-p.x,dy=(tp.y-(p.t.isBase?0:p.t.type==='dragon'?FLY+4:10))-p.y,d=hyp(dx,dy);
+    p.ang=Math.atan2(dy,dx);
+    if(d<p.sp*dt||(!p.t.isBase&&p.t.dead&&d<10)){p.done=true;if(p.t.dead)return;
+      if(!p.t.isBase&&(galloping(p.t)||p.close&&p.t.type==='cavalry')&&rnd()<DODGE)return; /* flèche ratée : il galope, ou l'archer tire à bout portant */
+      damage(p.src,p.side,p.t,p.dmg);return}
+    p.x+=dx/d*p.sp*dt;p.y+=dy/d*p.sp*dt;
+  }else{
+    p.t+=dt;if(p.t<p.dur)return;p.done=true;emit(['r',Math.round(p.tx),Math.round(p.ty),p.splash]);
+    for(const e of S.units){if(e.dead||e.type==='dragon')continue; /* le boulet ne fait pas de différence entre amis et ennemis */
+      const d=hyp(e.x-p.tx,e.y-p.ty);
+      if(d<p.splash)damage('catapult',p.side,e,p.dmg*(1-.6*d/p.splash))}
+    const eb=S.sides[1-p.side].base;if(p.side===0?p.tx>eb.edge-p.splash:p.tx<eb.edge+p.splash)damage('catapult',p.side,eb,p.dmg);
+  }
+}
+function updBase(s,dt){
+  const b=s.base,D=DEF[s.def];b.cd-=dt*fireRate(garrison(s.i));b.hitT=(b.hitT||0)-dt;if(b.cd>0)return;
+  if(b.cd>0)return;const near=S.units.filter(e=>e.side!==s.i&&!e.dead&&e.type!=='peon'&&Math.abs(e.x-b.edge)<D.range).sort((a,c)=>Math.abs(a.x-b.edge)-Math.abs(c.x-b.edge));
+  if(!near.length)return;b.cd=D.cd;
+  for(let n=0;n<D.n;n++)S.proj.push({k:'arrow',src:'tower',side:s.i,x:b.edge-(s.i?-8:8),y:MID+[-70,70,-40,40][n],t:near[n%near.length],dmg:D.dmg,sp:480,id:++S.uid});
+}
+
+/* ---------- AI ---------- */
+const price=t=>TYPES[t].cost+TYPES[t].wood;
+function val(list){return list.reduce((a,u)=>a+price(u.type)*(u.hp/u.max),0)}
+function countBy(list){const c={grunt:0,archer:0,cavalry:0,catapult:0,dragon:0,peon:0};for(const u of list)c[u.type]++;return c}
+const GOOD={grunt:{catapult:.8,cavalry:1.1,dragon:-1},archer:{grunt:.8,cavalry:.1,catapult:-.6,dragon:2.5},cavalry:{catapult:1,archer:.6,grunt:-.4,dragon:-1},catapult:{archer:.9,grunt:.5,cavalry:-.7,dragon:-1},dragon:{grunt:.5,catapult:.8,cavalry:.6,archer:-.9}};
+function aiPick(theirs,mine,smart,me){
+  const A=ARMY.filter(t=>open_(me,t)||S.t>25&&rnd()<.35);
+  if(rnd()>smart||!theirs.length)return A[Math.floor(rnd()*A.length)];
+  const pc=countBy(theirs),mc=countBy(mine);let best='grunt',bs=-1e9;
+  for(const t of A){let s=-mc[t]*.3+rnd()*1.2;for(const k in GOOD[t])s+=pc[k]*GOOD[t][k];if(s>bs){bs=s;best=t}}
+  return best;
+}
+function aiThink(i){
+  const me=S.sides[i],d=S.demo?DIFF.normal:DIFF[S.diff],army=u=>!u.dead&&u.type!=='peon';
+  const mine=S.units.filter(u=>u.side===i&&army(u)),theirs=S.units.filter(u=>u.side!==i&&army(u)),peons=S.units.filter(u=>u.side===i&&u.type==='peon').length+me.queue.filter(t=>t==='peon').length;
+  const mv=val(mine)+me.queue.reduce((a,t)=>a+price(t),0),pv=val(theirs);
+  const threat=theirs.some(u=>Math.abs(u.x-me.base.edge)<300);
+  if(S.t<=SUDDEN){
+    if((mv>pv*1.3+80&&mine.length>=5)||(S.t>80&&mv>pv*1.05&&mine.length>=5))me.stance='attack';
+    else if(mv<pv*.9||(threat&&mv<pv*1.4))me.stance='defend';
+  }
+  me.harv=me.wood>150?0:me.wood<60?1:me.harv;
+  if(!threat&&peons<Math.min(9,4+S.t/18)&&(mv>=pv*.7||peons<4)){if(me.queue.length<3)enqueue(i,'peon');return}
+  if(me.def<3&&rnd()<(threat?.3:.06)*d.smart&&fortify(i))return;
+  const c=countBy(mine);
+  if(theirs.some(u=>u.type==='dragon')&&c.archer<4&&me.want!=='archer'){me.want='archer';me.wait=0}
+  if(S.t>40&&rnd()<.1*d.smart){const t=ARMY.filter(t=>open_(me,t)&&!isLv2(me,t)&&c[t]>=3).sort((a,b)=>c[b]-c[a])[0];if(t&&levelUp(i,t))return}
+  if(me.want&&!open_(me,me.want)){if(learn(i,TOF[me.want]))return;if(++me.wait>9||threat){me.want=null;if(me.queue.length<4)enqueue(i,'grunt')}return}
+  if(!me.want){me.want=aiPick(theirs,mine,d.smart,me);me.wait=0}
+  if(me.queue.length<4&&open_(me,me.want)){if(enqueue(i,me.want))me.want=null;else if(++me.wait>5)me.want=me.wood<TYPES[me.want].wood?'grunt':null}
+}
+
+/* ---------- update ---------- */
+function update(dt){
+  S.t+=dt;S.tick++;
+  for(const s of S.sides){
+    s.gold+=income(s)*dt;
+    if(s.queue.length){s.trainT+=dt;if(s.trainT>=TYPES[s.queue[0]].train){spawn(s.i,s.queue.shift());s.trainT=0}}else s.trainT=0;
+    if(s.ai&&!s.bot){s.think-=dt;if(s.think<=0){s.think=(S.demo?DIFF.normal:DIFF[S.diff]).think*(s.i===0?1:1);aiThink(s.i)}}
+  }
+  /* ordre alterné : aucun camp ne frappe toujours en premier */
+  const U=S.units,nU=U.length;if(S.tick%2)for(let k=0;k<nU;k++){if(!U[k].dead)updUnit(U[k],dt)}else for(let k=nU-1;k>=0;k--)if(!U[k].dead)updUnit(U[k],dt);
+  separate();
+  for(const p of S.proj)updProj(p,dt);
+  for(const s of S.sides)updBase(s,dt);
+  if(S.units.some(u=>u.dead))S.units=S.units.filter(u=>!u.dead);if(S.proj.some(p=>p.done))S.proj=S.proj.filter(p=>!p.done);
+  if(S.t>SUDDEN)for(const s of S.sides){s.stance='attack';s.base.hp=Math.max(0,s.base.hp-SUDDEN_DPS*dt)}
+  const a=S.sides[0].base.hp,b=S.sides[1].base.hp;
+  if(a<=0||b<=0){
+    if(S.demo){newGame('demo');return}
+    S.over=true;const ka=S.sides[0].kills,kb=S.sides[1].kills;S.winner=a<=0&&b<=0?(ka>kb?0:kb>ka?1:2):b<=0?0:1;
+    onOver();
+  }
+}
