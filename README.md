@@ -19,7 +19,7 @@ Au départ, seulement paysans et grunts. Trois technologies à acheter : archers
 
 **Château** : ses tours couvrent la ligne de défense et tuent un grunt en 3 tirs.
 
-La rivière ralentit tout le monde sauf les dragons et casse l'élan des cavaliers. L'or coule de plus en plus vite, mort subite à 3:00.
+La rivière ralentit tout le monde sauf les dragons et casse l'élan des cavaliers. L'or coule de plus en plus vite, mort subite à 3:00 (plus d'amélioration d'unités à partir de là).
 
 Une unité immobile et hors combat regagne 3 % de sa vie par seconde.
 

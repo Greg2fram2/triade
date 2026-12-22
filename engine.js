@@ -65,7 +65,9 @@ const canPay=(s,g,w)=>s.gold>=g&&s.wood>=w;
 const hasTech=(s,k)=>!!(s.tech>>TKEYS.indexOf(k)&1),open_=(s,t)=>!TOF[t]||hasTech(s,TOF[t]),isLv2=(s,t)=>!!(s.lv>>ORDER.indexOf(t)&1);
 const lvOf=(i,t)=>isLv2(S.sides[i],t),hpMul=(i,t)=>t==='grunt'&&lvOf(i,t)?LV2.hp:1,reach=u=>TYPES[u.type].range*(u.type==='archer'&&lvOf(u.side,'archer')?LV2.range:1);
 function learn(i,k){const s=S.sides[i],T=TECH[k];if(hasTech(s,k)||!canPay(s,T.g,T.w))return false;s.gold-=T.g;s.wood-=T.w;s.tech|=1<<TKEYS.indexOf(k);return true}
-function levelUp(i,t){const s=S.sides[i],[g,w]=LVCOST[t];if(!open_(s,t)||isLv2(s,t)||!canPay(s,g,w))return false;s.gold-=g;s.wood-=w;s.lv|=1<<ORDER.indexOf(t);
+function levelUp(i,t){const s=S.sides[i],[g,w]=LVCOST[t];if(S.t>SUDDEN||!open_(s,t)||isLv2(s,t)||!canPay(s,g,w))return false; /* plus d'amélioration en mort subite */
+  s.gold-=g;s.wood-=w;s.lv|=1<<ORDER.indexOf(t);
+  if(S.mode!=='sim')for(const u of S.units)if(u.side===i&&u.type===t&&!u.hide)emit(['u',Math.round(u.x),Math.round(u.y-(t==='dragon'?FLY:0))]);
   if(t==='grunt')for(const u of S.units)if(u.side===i&&u.type===t){u.hp*=LV2.hp;u.max*=LV2.hp}return true}
 const pop=i=>S.units.reduce((a,u)=>a+(u.side===i),0)+S.sides[i].queue.length;
 function enqueue(i,t){const s=S.sides[i],T=TYPES[t];if(!open_(s,t)||s.queue.length>=MAXQ||!canPay(s,T.cost,T.wood)||pop(i)>=MAXPOP)return false;s.gold-=T.cost;s.wood-=T.wood;s.queue.push(t);return true}

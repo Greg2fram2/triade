@@ -102,7 +102,7 @@ function choices(i){
   if(c.peon<14&&S.t<150)o.push('peon');
   for(const t of ARMY)if(open_(s,t))o.push(t);
   if(S.t<165)for(const k of TKEYS)if(!hasTech(s,k))o.push('#'+k);
-  for(const t of ARMY)if(open_(s,t)&&!isLv2(s,t)&&c[t]>=2)o.push('^'+t);
+  if(S.t<SUDDEN-3)for(const t of ARMY)if(open_(s,t)&&!isLv2(s,t)&&c[t]>=2)o.push('^'+t);
   if(!isLv2(s,'peon')&&c.peon>=4&&S.t<120)o.push('^peon');
   if(s.def<3)o.push('castle');
   const gi=income(s)+c.peon*1.1,wi=2+c.peon*.7;
