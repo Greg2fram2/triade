@@ -10,19 +10,22 @@ const TYPES={
   cavalry:{name:'Cavalier',cost:70,wood:0,train:3,hp:110,dmg:18,range:24,minRange:0,cd:.75,speed:135,sight:260,charge:50,desc:'Rapide, percute'},
   catapult:{name:'Catapulte',cost:70,wood:50,train:4,hp:110,dmg:55,range:260,minRange:112,splash:46,cd:2.7,root:1.3,speed:42,sight:290,desc:'Zone, pas au contact'},
   dragon:{name:'Dragon',cost:125,wood:60,train:6,hp:290,dmg:26,range:75,minRange:0,cd:1,speed:100,sight:240,splash:28,desc:'Vole : seuls les archers et les tours le touchent'},
+  mage:{name:'Mage',cost:70,wood:40,train:4,hp:70,dmg:0,range:150,minRange:0,cd:5,speed:58,sight:260,desc:'Ne se bat pas : ressuscite un soldat mort toutes les 5 s'},
   peon:{name:'Paysan',cost:40,wood:0,train:2.5,hp:45,dmg:0,range:0,minRange:0,cd:1,speed:62,sight:85,desc:'Récolte or et bois'}
 };
-const ORDER=['peon','grunt','archer','catapult','cavalry','dragon'],ARMY=ORDER.slice(1);
+const ORDER=['peon','grunt','archer','catapult','cavalry','dragon','mage'],ARMY=ORDER.slice(1);
 /* technologies : au départ, seulement paysans et grunts */
-const TECH={tir:{name:'Archers et catapultes',g:100,w:50,units:['archer','catapult']},cav:{name:'Cavaliers',g:100,w:40,units:['cavalry']},drake:{name:'Dragons',g:150,w:110,units:['dragon']}};
+const TECH={tir:{name:'Archers et catapultes',g:100,w:50,units:['archer','catapult']},cav:{name:'Cavaliers',g:100,w:40,units:['cavalry']},drake:{name:'Dragons',g:150,w:110,units:['dragon']},necro:{name:'Mages',g:80,w:50,units:['mage']}};
 const TKEYS=Object.keys(TECH),TOF={};for(const k of TKEYS)for(const u of TECH[k].units)TOF[u]=k;
 /* niveau 2 d'une unité : vaut aussi pour celles déjà sur le terrain */
 const LV2={hp:1.4,range:1.3,dmg:1.3,rate:1.2}, /* grunt : vie ; archer : portée ; cavalier : dégâts et charge ; catapulte : cadence */
-  LVCOST={peon:[160,90],grunt:[80,40],archer:[80,60],catapult:[100,80],cavalry:[90,50],dragon:[150,120]},CARRY2=5; /* paysan : 10 par voyage, puis 15 ; dragon : souffle de zone */
+  LVCOST={peon:[160,90],grunt:[80,40],archer:[80,60],catapult:[100,80],cavalry:[90,50],dragon:[150,120],mage:[110,90]},CARRY2=5; /* paysan : 10 par voyage, puis 15 ; dragon : souffle de zone */
 const FEAR=115,CLEAR=170,HIDE=2; /* paysans : distance qui fait peur, distance jugée sûre, temps minimum à l'abri (s) */
+/* mage : un mort reste au sol CORPSE s ; il se relève avec une partie de sa vie, et une seule fois ; niveau 2 : deux morts d'un coup */
+const CORPSE=14,RAISE_HP=.7,CAST=.9;
 const REST=2.5,HEAL=.03; /* soin : après 2,5 s immobile et hors combat, 3 % de vie par seconde */
 const MOAT=46,MOAT_DMG=6,MOAT_CD=.5; /* douves (château niveau 2) : distance au mur, dégâts, intervalle */
-const BASEMULT={grunt:1,archer:.35,cavalry:.6,catapult:1.3,dragon:.6,tower:0}; /* contre la pierre des châteaux */
+const BASEMULT={grunt:1,archer:.35,cavalry:.6,catapult:1.3,dragon:.6,mage:0,tower:0}; /* contre la pierre des châteaux */
 const SHIELD=.1,SHIELD_ROCK=.3,DODGE=.5,LEAD=.1; /* bouclier levé : 10 % des dégâts de flèche, 30 % des boulets ; cavalier au galop : 50 % des flèches ratent */
 /* défense du château : les tours couvrent la ligne de défense, tuent un grunt en 3 tirs, et portent un peu moins loin que les catapultes (260).
    cd = temps entre deux salves, raccourci par chaque paysan réfugié à l'intérieur (GARRISON). */
@@ -79,7 +82,7 @@ function mkSide(i,ai){return{i,ai,gold:START_G,wood:START_W,def:0,harv:1,tech:0,
 /* mode : demo (fond du menu), solo (contre l'ordi), host (simule la partie), guest (affiche ce que l'hôte envoie) */
 function newGame(mode,diff='normal',seed=Math.floor(Math.random()*2**31)){
   const map=genMap(seed);
-  S={map,well:{full:false,next:WELL_MIN+rnd()*WELL_VAR},mode,diff,demo:mode==='demo',t:0,tick:0,n:0,count:mode==='demo'?0:3,over:false,winner:null,paused:false,by:0,units:[],proj:[],fx:[],uid:0,nodes:map.nodes.map(n=>n.amt),
+  S={map,well:{full:false,next:WELL_MIN+rnd()*WELL_VAR},mode,diff,demo:mode==='demo',t:0,tick:0,n:0,count:mode==='demo'?0:3,over:false,winner:null,paused:false,by:0,units:[],corpses:[],proj:[],fx:[],uid:0,nodes:map.nodes.map(n=>n.amt),
     sides:[mkSide(0,mode==='demo'),mkSide(1,mode==='demo'||mode==='solo')]};
   if(diff==='expert')S.sides[1].bot=true;
   if(mode!=='guest')for(let k=0;k<START_PEONS;k++){spawn(0,'peon');spawn(1,'peon')}
@@ -103,8 +106,8 @@ function fortify(i){const s=S.sides[i],D=DEF[s.def+1];if(!D||!canPay(s,D.g,D.w))
 function spawn(i,t){
   const T=TYPES[t],d=i?-1:1,P=t==='peon',hp=T.hp*hpMul(i,t);
   S.units.push({id:++S.uid,side:i,type:t,x:EDGE[i]+d*12,y:MID+(rnd()-.5)*90,py:MID+(rnd()-.5)*(P?120:230),hp,max:hp,moat:0,cd:rnd()*.4,atk:0,walk:rnd()*6,face:d,dead:false,hitT:0,
-    root:0,flee:false,still:0,calm:9,hide:0,scared:false,run:0,stun:0,vx:0,vy:0,shield:false,carry:0,load:0,job:null,node:-1,work:0,working:false});
-  if(!P)S.sides[i].trained++;
+    root:0,cast:0,raised:false,flee:false,still:0,calm:9,hide:0,scared:false,run:0,stun:0,vx:0,vy:0,shield:false,carry:0,load:0,job:null,node:-1,work:0,working:false});
+  if(!P)S.sides[i].trained++;return S.units[S.units.length-1];
 }
 
 /* ---------- combat ---------- */
@@ -116,7 +119,9 @@ function damage(src,side,tgt,amount){
   else if(amount>=25)text(tgt.x,tgt.y-34,'-'+Math.round(amount),'#ffd34d',amount>=45?16:13);
   tgt.hp-=amount;tgt.hitT=.12;
   if(tgt.hp<=0){tgt.dead=true;if(side!==tgt.side)S.sides[side].kills++;
-    emit(['d',Math.round(tgt.x),Math.round(tgt.y),tgt.side,tgt.face]);
+    const last=tgt.raised||tgt.type==='mage'; /* celui-là ne se relèvera pas */
+    if(!last)S.corpses.push({side:tgt.side,type:tgt.type,x:tgt.x,y:tgt.y,face:tgt.face,t:CORPSE});
+    emit(['d',Math.round(tgt.x),Math.round(tgt.y),tgt.side,tgt.face,ORDER.indexOf(tgt.type),last?1:0]);
   }
 }
 function text(x,y,s,col,sz){emit(['t',Math.round(x),Math.round(y),s,col,sz])}
@@ -231,6 +236,24 @@ function orderChanged(s){
   if(s.stance===s.was)return;const back=s.was==='attack'&&s.stance==='defend';s.was=s.stance;
   for(const u of S.units)if(u.side===s.i&&u.type==='cavalry')u.flee=back&&(s.i?RALLY[1]-u.x:u.x-RALLY[0])>FALLBACK;
 }
+/* mage : suit l'armée en retrait, et relève les morts de son camp */
+function updMage(u,dt){
+  const T=TYPES.mage,me=S.sides[u.side],dir=u.side?-1:1,C=S.corpses,worth=c=>price(c.type);
+  if(u.cast>0){u.cast-=dt;u.atk=.35;if(u.cast>0)return;
+    const near=C.filter(c=>c.side===u.side&&hyp(c.x-u.x,c.y-u.y)<T.range+15).sort((a,b)=>worth(b)-worth(a)).slice(0,isLv2(me,'mage')?2:1);
+    if(!near.length){u.cd=1;return}
+    for(const c of near){if(pop(u.side)>=MAXPOP)break;C.splice(C.indexOf(c),1);const r=spawn(u.side,c.type);me.trained--;r.x=c.x;r.y=c.y;r.face=c.face;r.hp=r.max*RAISE_HP;r.raised=true;r.stun=.5;
+      emit(['z',Math.round(c.x),Math.round(c.y),u.side,Math.round(u.x),Math.round(u.y)])}
+    u.cd=T.cd;return}
+  let foe=1e9,fx=0,fy=0,best=null,bs=0,lead=null;
+  for(const e of S.units){if(e.dead||e.type==='peon')continue;if(e.side!==u.side){const d=hyp(e.x-u.x,e.y-u.y);if(d<foe){foe=d;fx=e.x;fy=e.y}}else if(e.type!=='mage'&&e.type!=='dragon'&&!e.flee&&(!lead||(e.x-lead.x)*dir>0))lead=e}
+  if(foe<75){moveTo(u,u.x-dir*30,u.y+(u.y<fy?-9:9),T.speed,dt);return} /* il fuit le contact */
+  if(u.cd<=1.5&&pop(u.side)<MAXPOP){for(const c of C){if(c.side!==u.side)continue;const d=hyp(c.x-u.x,c.y-u.y);if(d>T.sight)continue;const v=worth(c)/(60+d);if(v>bs){bs=v;best=c}}
+    if(best){if(hyp(best.x-u.x,best.y-u.y)<T.range){u.face=Math.sign(best.x-u.x)||dir;if(u.cd<=0)u.cast=CAST;return}
+      if(foe>150){moveTo(u,best.x,best.y,T.speed,dt);return}}}
+  const atk=me.stance==='attack'&&lead,rx=atk?Math.min(Math.max(lead.x-dir*85,EDGE[0]+20),EDGE[1]-20):RALLY[u.side]-dir*62,ry=MID+(u.py-MID)*.45;
+  if(Math.abs(rx-u.x)>14||Math.abs(ry-u.y)>18)moveTo(u,rx,ry,T.speed,dt);else u.face=dir;
+}
 function updSoldier(u,dt){
   if(u.flee){const x=lineX(u.side,-55);if(Math.abs(u.x-x)>25){moveTo(u,x,MID+(u.py-MID)*.5,TYPES.cavalry.speed,dt);return}u.flee=false}
   if(u.root>0){u.root-=dt;return} /* la catapulte se recale après son tir */
@@ -257,7 +280,7 @@ function updSoldier(u,dt){
 function updUnit(u,dt0){
   const me=S.sides[u.side],dt=dt0,x0=u.x,y0=u.y;
   u.cd-=dt;u.atk-=dt;u.hitT-=dt;u.moving=false;
-  if(u.stun>0)u.stun-=dt0;else if(u.type==='peon')updPeon(u,dt);else updSoldier(u,dt);
+  if(u.stun>0)u.stun-=dt0;else if(u.type==='peon')updPeon(u,dt);else if(u.type==='mage')updMage(u,dt);else updSoldier(u,dt);
   if(u.moving){u.walk+=dt*TYPES[u.type].speed*(u.type==='cavalry'?.12:.25);u.still=0;if(!inRiver(u.x,u.y))u.run+=hyp(u.x-x0,u.y-y0)}else{u.still+=dt0;u.run=0}
   u.calm+=dt0;if(u.atk>0)u.calm=0;
   if(u.hp<u.max&&u.still>REST&&u.calm>REST)u.hp=Math.min(u.max,u.hp+u.max*HEAL*dt0);
@@ -303,13 +326,13 @@ function updBase(s,dt){
 /* ---------- AI ---------- */
 const price=t=>TYPES[t].cost+TYPES[t].wood;
 function val(list){return list.reduce((a,u)=>a+price(u.type)*(u.hp/u.max),0)}
-function countBy(list){const c={grunt:0,archer:0,cavalry:0,catapult:0,dragon:0,peon:0};for(const u of list)c[u.type]++;return c}
+function countBy(list){const c={grunt:0,archer:0,cavalry:0,catapult:0,dragon:0,mage:0,peon:0};for(const u of list)c[u.type]++;return c}
 const GOOD={grunt:{catapult:.8,cavalry:1.1,dragon:-1},archer:{grunt:.8,cavalry:.1,catapult:-.6,dragon:2.5},cavalry:{catapult:1,archer:.6,grunt:-.4,dragon:-1},catapult:{archer:.9,grunt:.5,cavalry:-.7,dragon:-1},dragon:{grunt:.5,catapult:.8,cavalry:.6,archer:-.9}};
 function aiPick(theirs,mine,smart,me){
   const A=ARMY.filter(t=>open_(me,t)||S.t>25&&rnd()<.35);
   if(rnd()>smart||!theirs.length)return A[Math.floor(rnd()*A.length)];
   const pc=countBy(theirs),mc=countBy(mine);let best='grunt',bs=-1e9;
-  for(const t of A){let s=-mc[t]*.3+rnd()*1.2;for(const k in GOOD[t])s+=pc[k]*GOOD[t][k];if(s>bs){bs=s;best=t}}
+  for(const t of A){let s=t==='mage'?mine.length*.14-1-mc.mage*1.6+rnd():-mc[t]*.3+rnd()*1.2;for(const k in GOOD[t]||{})s+=pc[k]*GOOD[t][k];if(s>bs){bs=s;best=t}}
   return best;
 }
 function aiThink(i){
@@ -345,6 +368,7 @@ function update(dt){
   /* ordre alterné : aucun camp ne frappe toujours en premier */
   const U=S.units,nU=U.length;if(S.tick%2)for(let k=0;k<nU;k++){if(!U[k].dead)updUnit(U[k],dt)}else for(let k=nU-1;k>=0;k--)if(!U[k].dead)updUnit(U[k],dt);
   separate();updWell(dt);
+  if(S.corpses.length){let z=false;for(const c of S.corpses)if((c.t-=dt)<=0)z=true;if(z)S.corpses=S.corpses.filter(c=>c.t>0)}
   for(const p of S.proj)updProj(p,dt);
   for(const s of S.sides)updBase(s,dt);
   if(S.units.some(u=>u.dead))S.units=S.units.filter(u=>!u.dead);if(S.proj.some(p=>p.done))S.proj=S.proj.filter(p=>!p.done);

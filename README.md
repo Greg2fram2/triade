@@ -11,9 +11,10 @@ Aucun bonus de dégâts entre unités, les contres viennent du comportement :
 - **Cavalier** : esquive la moitié des flèches au galop, percute et sonne sa cible. Une fois arrêté, il est vulnérable. En passant en défense, les cavaliers avancés décrochent aussitôt.
 - **Catapulte** : dégâts de zone, boulet lent et précis sur les cibles immobiles, qui blesse aussi ses propres troupes. Sa portée dépasse un peu celle des tours. Ne tire ni au contact ni dans une mêlée, rate souvent ce qui bouge, et reste figée un instant après chaque tir.
 - **Dragon** : vole, crache du feu (au niveau 2, touche aussi les voisins de la cible). Seuls les archers et les tours du château peuvent le toucher.
+- **Mage** : ne se bat pas et reste en retrait. Toutes les 5 s, il relève un soldat mort de son camp, avec 70 % de sa vie. Un même soldat ne revient qu'une fois, et les corps restent 14 s au sol.
 - **Paysan** : rapporte l'or et le bois. Il ne meurt pas : il court se cacher au château quand un ennemi approche et ressort quand la voie est libre. Les gisements s'épuisent, il faut aller de plus en plus loin. Il respecte toujours la consigne (or, mixte, bois) et ne change de ressource que si elle est épuisée de son côté.
 
-Au départ, seulement paysans et grunts. Trois technologies à acheter : archers + catapultes, cavaliers, dragons. Niveau 2 : paysan 15 par voyage au lieu de 10, grunt +40 % de vie, archer +30 % de portée, cavalier +30 % de dégâts, catapulte 20 % plus rapide, dragon souffle de zone. À partir du niveau 2, le château a des douves qui blessent grunts et cavaliers au pied des murs.
+Au départ, seulement paysans et grunts. Quatre technologies à acheter : archers + catapultes, cavaliers, dragons, mages. Niveau 2 : paysan 15 par voyage au lieu de 10, grunt +40 % de vie, archer +30 % de portée, cavalier +30 % de dégâts, catapulte 20 % plus rapide, dragon souffle de zone, mage deux morts à la fois. À partir du niveau 2, le château a des douves qui blessent grunts et cavaliers au pied des murs.
 
 **Garnison** : chaque paysan réfugié au château accélère les tirs des tours de 12 %.
 

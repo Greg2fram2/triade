@@ -13,7 +13,7 @@ function observe(i){
   const m=me.mem||(me.mem={ids:{},carry:{},g:START_G,w:START_W,tech:0,lv:0,def:0,t:0,first:true});
   const dt=S.t-m.t;m.t=S.t;m.g+=BASE_INC*boom()*dt;const seen={};
   for(const u of S.units){if(u.side!==f)continue;seen[u.type]=1;
-    if(!m.ids[u.id]){m.ids[u.id]=1;if(!m.first){m.g-=TYPES[u.type].cost;m.w-=TYPES[u.type].wood}
+    if(!m.ids[u.id]){m.ids[u.id]=1;if(!m.first&&!u.raised){m.g-=TYPES[u.type].cost;m.w-=TYPES[u.type].wood}
       const k=TOF[u.type];if(k&&!(m.tech>>TKEYS.indexOf(k)&1)){m.tech|=1<<TKEYS.indexOf(k);m.g-=TECH[k].g;m.w-=TECH[k].w}}
     if(u.type==='peon'){const c=m.carry[u.id];if(c&&!u.carry){if(c[0]===1)m.g+=c[1];else m.w+=c[1]}m.carry[u.id]=u.carry?[u.carry,u.load]:null}
   }
@@ -23,7 +23,7 @@ function observe(i){
   m.g=clamp(m.g,0,900);m.w=clamp(m.w,0,900);
 }
 function copyState(s,f){
-  const c={...s,mode:'sim',demo:false,fx:[],nodes:s.nodes.slice(),well:{...s.well},sides:s.sides.map((q,n)=>({...q,train:n===f?[]:q.train.map(x=>x.slice()),base:{...q.base},ai:false,mem:null,job:null}))},M=new Map();
+  const c={...s,mode:'sim',demo:false,fx:[],nodes:s.nodes.slice(),corpses:s.corpses.map(q=>({...q})),well:{...s.well},sides:s.sides.map((q,n)=>({...q,train:n===f?[]:q.train.map(x=>x.slice()),base:{...q.base},ai:false,mem:null,job:null}))},M=new Map();
   c.units=s.units.map(u=>{const v={...u};M.set(u,v);return v});
   c.proj=s.proj.map(p=>p.k==='arrow'?{...p,t:p.t.isBase?c.sides[p.t.side].base:M.get(p.t)||{...p.t}}:{...p});
   if(f!=null){const q=c.sides[f],m=s.sides[1-f].mem;q.gold=m.g;q.wood=m.w;q.tech=m.tech;q.lv=m.lv;q.harv=q.wasH=1;if(!c.well.full)c.well.next=c.t+WELL_MIN*.6+Math.random()*WELL_VAR} /* le reste est inconnu */
@@ -31,8 +31,8 @@ function copyState(s,f){
 }
 
 /* ---------- pilote : joue correctement un camp, vite. Sert aux deux camps dans les simulations ---------- */
-const W0={grunt:.4,archer:.5,catapult:.2,cavalry:.3,dragon:.35};
-const VS={grunt:{catapult:.7,cavalry:.9,dragon:-1},archer:{grunt:.7,dragon:2.6,catapult:-.5,cavalry:-.2},catapult:{archer:.8,cavalry:-.6,dragon:-1},cavalry:{catapult:1,archer:.6,grunt:-.4,dragon:-1},dragon:{grunt:.5,catapult:.7,cavalry:.6,archer:-.9}};
+const W0={grunt:.4,archer:.5,catapult:.2,cavalry:.3,dragon:.35,mage:-.6};
+const VS={grunt:{catapult:.7,cavalry:.9,dragon:-1},archer:{grunt:.7,dragon:2.6,catapult:-.5,cavalry:-.2},catapult:{archer:.8,cavalry:-.6,dragon:-1},cavalry:{catapult:1,archer:.6,grunt:-.4,dragon:-1},dragon:{grunt:.5,catapult:.7,cavalry:.6,archer:-.9},mage:{cavalry:-.15}};
 function power2(i){let v=0;for(const u of S.units)if(u.side===i&&u.type!=='peon')v+=price(u.type)*(.3+.7*u.hp/u.max)*(lvOf(i,u.type)?1.2:1);return v}
 function autoStance(i,m){
   const a=power2(i),b=power2(1-i);
@@ -44,8 +44,9 @@ function pilot(i,m){
   for(const q of s.train)c[q[0]]++;
   s.harv=s.wood<50?1:s.wood>170?0:s.harv;
   if(c.peon<(thr?5:Math.min(12,5+S.t/9))&&S.t<150){enqueue(i,'peon');return}
+  let army=0;for(const t of ARMY)army+=c[t];
   let b='grunt',bs=-99;
-  for(const t of ARMY){let x=W0[t]-c[t]*.3-(open_(s,t)?0:1)+(m.focus===t?1.6:0)+(t==='catapult'&&s.stance==='attack'?.6:0);for(const k in VS[t])x+=e[k]*VS[t][k];if(x>bs){bs=x;b=t}}
+  for(const t of ARMY){let x=W0[t]-c[t]*.3-(open_(s,t)?0:1)+(m.focus===t?1.6:0)+(t==='catapult'&&s.stance==='attack'?.6:0)+(t==='mage'?army*.16-c.mage*1.4:0);for(const k in VS[t])x+=e[k]*VS[t][k];if(x>bs){bs=x;b=t}}
   if(!open_(s,b)){if(thr)enqueue(i,'grunt');else if(!learn(i,TOF[b])&&s.gold>220)enqueue(i,'grunt');return}
   if(!thr&&c[b]>=4&&!isLv2(s,b)&&levelUp(i,b))return;
   if(!thr&&c.peon>=8&&S.t<80&&!isLv2(s,'peon')&&levelUp(i,'peon'))return;
