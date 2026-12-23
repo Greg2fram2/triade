@@ -67,7 +67,7 @@ kbd{font:700 12px/1 "Alegreya Sans",sans-serif;background:#0e0a06;border:1px sol
 #orders button:active{transform:translateY(2px)}#orders button:focus-visible{outline:3px solid #fff}#orders button:disabled{opacity:.45}#orders span{font-size:22px}
 #orders #stA.on{background:linear-gradient(#b8392b,#7c1f16);border-color:#ffb09a;color:#fff}#orders #stD.on{background:linear-gradient(#3a6fc4,#1f4485);border-color:#b4d2ff;color:#fff}
 .hero{margin-top:10px}.who .row{margin-top:0}.who .skins{justify-content:flex-start}@media(min-width:561px) and (min-height:561px){.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:center}.who{display:grid;gap:12px}.hero .camps{margin-top:0}}
-.camps{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.ill .camps{display:grid}.camps button{background:#3d5f2b;border:3px solid var(--line);border-radius:12px;padding:0;overflow:hidden;min-width:0;cursor:pointer}.camps i{display:block;aspect-ratio:300/220;background:url(skins/c-camps.webp?v=3) 0 0/300% 100% no-repeat}.camps b{display:block;padding:5px 2px;background:var(--panel2);font-size:14px;white-space:nowrap}.camps button.on{border-color:var(--gold);box-shadow:0 0 14px rgba(255,200,70,.35)}.camps button.on b{color:var(--gold)}
+.camps{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.ill .camps{display:grid}.camps button{background:#57592c;border:3px solid var(--line);border-radius:12px;padding:0;overflow:hidden;min-width:0;cursor:pointer}.camps i{display:block;aspect-ratio:300/220;background:url(skins/c-camps.webp?v=4) 0 0/300% 100% no-repeat}.camps b{display:block;padding:5px 2px;background:var(--panel2);font-size:14px;white-space:nowrap}.camps button.on{border-color:var(--gold);box-shadow:0 0 14px rgba(255,200,70,.35)}.camps button.on b{color:var(--gold)}
 .skins{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--muted)}.skins button{background:var(--panel2);border:2px solid var(--line);border-radius:8px;min-height:36px;padding:2px 12px;font-weight:700}.skins button.on{border-color:var(--gold);color:var(--gold)}.card .skins{justify-content:flex-start}
 .cas{display:none}.ill .cas{display:block;width:38px;height:38px}.ill #defBtn{grid-template-columns:38px minmax(0,1fr) auto;gap:2px 5px;padding:3px 7px}.ill #defBtn .nm b{white-space:nowrap;font-size:15px}.ill #defBtn small{font-size:12px}.ill #defBtn .ico{display:none}
 .ill #panel{background:linear-gradient(#3b2a19,#2a1d11);border:3px solid #6f522f;box-shadow:inset 0 0 0 1px #1a1109,inset 0 2px 0 rgba(255,220,160,.12),0 6px 18px rgba(0,0,0,.4)}
@@ -254,7 +254,7 @@ html.ph,html.ph body{overflow:hidden;height:100%;margin:0;overscroll-behavior:no
 <script src="peerjs.min.js"></script>
 <script src="engine.js?v=16"></script>
 <script src="bot.js?v=16"></script>
-<script src="skins.js?v=3"></script>
+<script src="skins.js?v=4"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -606,7 +606,7 @@ function drawBase(s){
 }
 function catArm(u){const T=TYPES.catapult;return clamp(u.cd/T.cd*1.25,0,1)}
 function render(){
-  if(S.map.seed!==bgSeed)makeBg(S.map);ctx.drawImage(BG,0,0,W,H);
+  if(S.map.seed!==bgSeed)makeBg(S.map);ctx.drawImage(BG,0,0,W,H);if(SKINS.cur)skinShadows(ctx,SKINS.cur,PH.on?1.12:1);
   for(const f of S.fx)if(f.k==='sc'){ctx.globalAlpha=Math.min(1,f.life/1.6)*Math.min(1,(f.max-f.life)*4)*.45;ctx.fillStyle='#1c120a';ctx.beginPath();ctx.ellipse(f.x,f.y,f.r,f.r*.5,0,0,7);ctx.fill();ctx.globalAlpha=1}
   for(const f of S.fx)if(f.k==='corpse'&&f.life>0){const T=TEAM[f.side],big=f.type==='dragon'||f.type==='cavalry'||f.type==='catapult',fall=Math.min(1,(f.max-f.life)*5);ctx.globalAlpha=Math.min(1,f.life/2)*.8;
     ctx.fillStyle='rgba(60,16,10,'+(SKINS.cur?.3:.55)+')';ctx.beginPath();ctx.ellipse(f.x,f.y+4,big?20:13,big?7:5,0,0,7);ctx.fill();if(SKINS.cur){ctx.globalAlpha=Math.min(1,f.life/2);skinCorpse(ctx,SKINS.cur,f);ctx.globalAlpha=1;continue}
@@ -1037,7 +1037,7 @@ function starV(c,x,y){c.fillStyle='#ffe27a';c.beginPath();for(let i=0;i<10;i++){
 const rcv=[...document.querySelectorAll('[data-r]')],still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 requestAnimationFrame(function rules(ms){requestAnimationFrame(rules);const w=rcv[0].clientWidth;if(!w||still&&rcv[0].dataset.ok)return;const d=Math.min(2,devicePixelRatio||1),t=still?.9:ms/1000;rcv[0].dataset.ok=1;
   for(const v of rcv){const W2=Math.round(w*d),H2=Math.round(w*d*84/150);if(v.width!==W2||v.height!==H2){v.width=W2;v.height=H2}const c=v.getContext('2d'),k=W2/150;c.setTransform(k,0,0,k,0,0);
-    c.fillStyle='#456b2f';c.fillRect(0,0,150,84);c.fillStyle='#8b7552';c.beginPath();c.ellipse(75,72,95,20,0,0,7);c.fill();c.save();RULE[v.dataset.r](c,t);c.restore()}});
+    if(SKINS.cur)c.drawImage(skinSpot(SKINS.cur),0,0,150,84);else{c.fillStyle='#456b2f';c.fillRect(0,0,150,84);c.fillStyle='#8b7552';c.beginPath();c.ellipse(75,72,95,20,0,0,7);c.fill();}c.save();RULE[v.dataset.r](c,t);c.restore()}});
 /* style graphique : purement local, sans effet sur la partie ni sur l'adversaire */
 let skWant='';async function setSkin(k,save){
   k=k?'a':'';skWant=k;document.querySelectorAll('[data-sk]').forEach(b=>b.classList.toggle('on',b.dataset.sk===k));
