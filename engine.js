@@ -294,8 +294,8 @@ function separate(){
   const U=S.units,n=U.length;
   for(let i=0;i<n;i++){const a=U[i];if(a.type==='peon')continue;const ba=a.type==='catapult'||a.type==='cavalry',fa=a.type==='dragon';
     for(let j=i+1;j<n;j++){const b=U[j];if(a.side!==b.side)continue;
-      let dx=b.x-a.x;if(dx>=23||dx<=-23)continue;let dy=b.y-a.y;if(dy>=23||dy<=-23||b.type==='peon'||fa!==(b.type==='dragon'))continue;
-      const r=ba||b.type==='catapult'||b.type==='cavalry'?23:16;let d=Math.sqrt(dx*dx+dy*dy);if(d>=r)continue;
+      let dx=b.x-a.x;if(dx>=28||dx<=-28)continue;let dy=b.y-a.y;if(dy>=28||dy<=-28||b.type==='peon'||fa!==(b.type==='dragon'))continue;
+      const r=ba||b.type==='catapult'||b.type==='cavalry'?28:21;let d=Math.sqrt(dx*dx+dy*dy);if(d>=r)continue;
       if(d<.01){dy=rnd()-.5;dx=rnd()-.5;d=hyp(dx,dy)}
       const p=(r-d)/2;dx/=d;dy/=d;a.x-=dx*p*.4;a.y-=dy*p;b.x+=dx*p*.4;b.y+=dy*p;
     }}
