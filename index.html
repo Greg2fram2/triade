@@ -209,8 +209,8 @@ kbd{display:none}.card{padding:16px}.card h2{font-size:32px}.army{gap:2px 6px;fl
 </div>
 
 <script src="peerjs.min.js"></script>
-<script src="engine.js?v=11"></script>
-<script src="bot.js?v=11"></script>
+<script src="engine.js?v=12"></script>
+<script src="bot.js?v=12"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -656,7 +656,7 @@ function act(a,v){
 }
 
 /* ---------- réseau : l'hôte simule, l'invité affiche ---------- */
-const PRE='triade-rts-',VERSION=11,SNAP=.05,DELAY=.11,TIMEOUT=7000;
+const PRE='triade-rts-',VERSION=12,SNAP=.05,DELAY=.11,TIMEOUT=7000;
 const PEER_OPTS=window.PEER_OPTS||{config:{iceServers:[
   {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
   {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'}};
@@ -815,7 +815,7 @@ addEventListener('beforeunload',e=>{if(net.role==='host'&&net.joined&&!net.left)
 let pool=null,jobId=0,solo=null;const waiting=new Map();
 function makePool(){
   pool=[];const n=clamp((navigator.hardwareConcurrency||4)-2,1,6);
-  try{for(let k=0;k<n;k++){const w=new Worker('worker.js?v=11');w.onmessage=e=>{const f=waiting.get(e.data.id);waiting.delete(e.data.id);if(f)f(e.data.r)};w.onerror=()=>{pool=[];for(const f of waiting.values())f(null);waiting.clear()};pool.push(w)}}catch(e){pool=[]}
+  try{for(let k=0;k<n;k++){const w=new Worker('worker.js?v=12');w.onmessage=e=>{const f=waiting.get(e.data.id);waiting.delete(e.data.id);if(f)f(e.data.r)};w.onerror=()=>{pool=[];for(const f of waiting.values())f(null);waiting.clear()};pool.push(w)}}catch(e){pool=[]}
 }
 function solve(view,i,jobs){
   if(!pool)makePool();

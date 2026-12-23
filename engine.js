@@ -9,7 +9,7 @@ const TYPES={
   archer:{name:'Archer',cost:40,wood:20,hp:60,dmg:15,range:160,minRange:0,cd:.8,speed:58,sight:220,desc:'Tire de loin'},
   cavalry:{name:'Cavalier',cost:70,wood:0,hp:110,dmg:18,range:24,minRange:0,cd:.75,speed:135,sight:260,charge:50,desc:'Rapide, percute'},
   catapult:{name:'Catapulte',cost:70,wood:50,hp:110,dmg:55,range:260,minRange:112,splash:46,cd:2.7,root:1.3,speed:42,sight:290,desc:'Zone, pas au contact'},
-  dragon:{name:'Dragon',cost:125,wood:60,hp:290,dmg:26,range:75,minRange:0,cd:1,speed:80,sight:240,splash:28,desc:'Vole : seuls les archers et les tours le touchent'},
+  dragon:{name:'Dragon',cost:125,wood:60,hp:290,dmg:26,range:75,minRange:0,cd:1,speed:100,sight:240,splash:28,desc:'Vole : seuls les archers et les tours le touchent'},
   peon:{name:'Paysan',cost:40,wood:0,hp:45,dmg:0,range:0,minRange:0,cd:1,speed:62,sight:85,desc:'Récolte or et bois'}
 };
 const ORDER=['peon','grunt','archer','catapult','cavalry','dragon'],ARMY=ORDER.slice(1);
