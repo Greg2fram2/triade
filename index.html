@@ -81,6 +81,7 @@ kbd{font:700 12px/1 "Alegreya Sans",sans-serif;background:#0e0a06;border:1px sol
 .seg.s3{grid-template-columns:repeat(3,1fr)}.seg.s3 button{min-height:38px;padding:0 4px}
 .rules{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.rules div{background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;overflow:hidden;text-align:center;padding-bottom:7px;line-height:1.2}.rules canvas{display:block;width:100%;aspect-ratio:150/84;margin-bottom:5px}.rules b{display:block;color:var(--gold)}.rules span{display:block;font-size:13px;padding:1px 5px 0}@media(max-width:560px),(max-height:560px){#menu:not([hidden]){display:flex;flex-direction:column}#menu>*{flex:none}#menu .rules{order:1}#menu .rules+p{order:2}}@media(max-width:560px){.rules{grid-template-columns:repeat(2,1fr);gap:6px}}
 .units{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-content:start}
+.tr{position:absolute;inset:-2px;border-radius:10px;pointer-events:none;background:linear-gradient(var(--gold),var(--gold)) 0 100%/var(--p,0%) 5px no-repeat}.tr:after{content:attr(data-n);position:absolute;right:-5px;top:-8px;font:900 13px/1 sans-serif;color:#1a120a;background:var(--gold);border-radius:9px;padding:3px 6px}.tr:not([data-n]){display:none}
 #queue{grid-column:1/-1;display:flex;gap:6px;align-items:center;min-height:20px;flex-wrap:wrap}
 .qi{position:relative;width:32px;height:32px;border-radius:7px;background:#0e0a06;border:1px solid var(--line);overflow:hidden;padding:0}
 .qi canvas{width:32px;height:32px;display:block}
@@ -209,8 +210,8 @@ kbd{display:none}.card{padding:16px}.card h2{font-size:32px}.army{gap:2px 6px;fl
 </div>
 
 <script src="peerjs.min.js"></script>
-<script src="engine.js?v=12"></script>
-<script src="bot.js?v=12"></script>
+<script src="engine.js?v=13"></script>
+<script src="bot.js?v=13"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -600,7 +601,7 @@ function icon(cnv,t,side=0,sc=1.5){const d=Math.min(2,devicePixelRatio||1),sz=cn
   const s=sc*sz/44;if(t==='catapult')drawCatapult(c,sz/2,sz*.82,TEAM[side],1,0,0,s*.95);else DRAW[t](c,sz/2,sz*(t==='dragon'?.6:.8),TEAM[side],1,t==='dragon'?1.2:0,0,t==='cavalry'?s*.72:t==='dragon'?s*.62:s);
   if(S&&!S.demo&&isLv2(S.sides[side],t))drawGear(t,c,sz/2,sz*(t==='catapult'?.82:t==='dragon'?.6:.8),TEAM[side],1,t==='dragon'?1.2:0,0,t==='catapult'?s*.95:t==='cavalry'?s*.72:t==='dragon'?s*.62:s)}
 const costHtml=(g,w)=>(g?`<em class="cg">${g}</em>`:'')+(w?`<em class="cw">${w}</em>`:'');
-$('units').insertAdjacentHTML('afterbegin',ORDER.map((t,i)=>`<div class="cell"><button class="btn" data-t="${t}" title="${TYPES[t].desc}"><canvas></canvas><span class="cost"></span><span class="nm"><b>${TYPES[t].name}</b><kbd>${i+1}</kbd></span></button><button class="up" data-l="${t}"></button></div>`).join(''));
+$('units').insertAdjacentHTML('afterbegin',ORDER.map((t,i)=>`<div class="cell"><button class="btn" data-t="${t}" title="${TYPES[t].desc}"><canvas></canvas><i class="tr"></i><span class="cost"></span><span class="nm"><b>${TYPES[t].name}</b><kbd>${i+1}</kbd></span></button><button class="up" data-l="${t}"></button></div>`).join(''));
 const LVTXT={peon:'récolte +50 %',grunt:'vie +40 %',archer:'portée +30 %',catapult:'cadence +20 %',cavalry:'dégâts +30 %',dragon:'feu de zone'};
 const lbtns=[...document.querySelectorAll('[data-l]')];
 const fmtN=n=>n<10000?String(Math.floor(n)):Math.floor(n/1000)+'k';
@@ -619,6 +620,8 @@ function hud(){
     for(const b of lbtns){const t=b.dataset.l,ok=open_(me,t),l2=isLv2(me,t);b.innerHTML=!ok?(TECH[TOF[t]].units.length>1?'archers + catas':'à débloquer'):'<small>'+(l2?'★ ':'▲ ')+LVTXT[t]+'</small>'+(l2?'':sd?'<span>trop tard</span>':'<span>'+costHtml(...LVCOST[t])+'</span>');b.title=ok&&!l2?'Niveau 2 : '+LVTXT[t]:'';b.classList.toggle('l2',l2)}}
   for(const b of lbtns){const t=b.dataset.l;b.disabled=S.demo||sd||!open_(me,t)||isLv2(me,t)||!canPay(me,...LVCOST[t])}
   for(const b of ubtns){const t=b.dataset.t,K=TECH[TOF[t]];b.disabled=S.demo||(open_(me,t)?!canPay(me,TYPES[t].cost,TYPES[t].wood)||full:!canPay(me,K.g,K.w))}
+  for(const b of ubtns){const t=b.dataset.t,q=S.demo?[]:me.train.filter(q=>q[0]===t),e=b.querySelector('.tr');if(!q.length){if(e.dataset.n)delete e.dataset.n;continue}
+    const n='×'+q.length;if(e.dataset.n!==n)e.dataset.n=n;e.style.setProperty('--p',clamp(1-Math.min(...q.map(q=>q[1]))/TYPES[t].train,0,1)*100+'%')}
   for(const i of[0,1]){const b=S.sides[i].base;$('hp'+i).textContent=Math.ceil(b.hp);$('hb'+i).style.width=(b.hp/b.max*100)+'%'}
   $('army0').innerHTML=armyHtml(0);
   $('army1').innerHTML=armyHtml(1)+`<span>🏰<i class=lg> niv.</i> <b>${en.def}</b></span><span><b>${en.stance==='attack'?'Attaque':'Défense'}</b></span>`;
@@ -656,7 +659,7 @@ function act(a,v){
 }
 
 /* ---------- réseau : l'hôte simule, l'invité affiche ---------- */
-const PRE='triade-rts-',VERSION=12,SNAP=.05,DELAY=.11,TIMEOUT=7000;
+const PRE='triade-rts-',VERSION=13,SNAP=.05,DELAY=.11,TIMEOUT=7000;
 const PEER_OPTS=window.PEER_OPTS||{config:{iceServers:[
   {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
   {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'}};
@@ -716,7 +719,7 @@ function tryAgain(){if(S.over&&net.ready[0]&&net.ready[1]){const n=S.n+1;newGame
 const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100;
 function snapshot(){
   const m={k:'s',n:S.n,mp:S.map.seed,wl:S.well.full?1:0,t:Math.round(S.t*1000)/1000,c:r2(S.count),p:S.paused?1+S.by:0,o:S.over?S.winner:-1,gg:S.gaveUp??-1,sc:net.score,rd:net.ready,
-    sd:S.sides.map(s=>[Math.floor(s.gold),s.def,s.stance==='attack'?1:0,0,0,r1(s.base.hp),s.base.hitT>0?1:0,s.trained,s.kills,0,0,Math.floor(s.wood),s.harv,s.tech,s.lv]),
+    sd:S.sides.map(s=>[Math.floor(s.gold),s.def,s.stance==='attack'?1:0,s.i?s.train.map(q=>[ORDER.indexOf(q[0]),r2(q[1])]):0,0,r1(s.base.hp),s.base.hitT>0?1:0,s.trained,s.kills,0,0,Math.floor(s.wood),s.harv,s.tech,s.lv]),
     u:S.units.map(u=>[u.id,u.side,ORDER.indexOf(u.type),r1(u.x),r1(u.y),Math.ceil(u.hp),u.face,r2(Math.max(0,u.atk)),r2(Math.max(0,u.cd)),(u.hitT>0?1:0)|(u.moving?2:0)|(u.shield?4:0)|u.carry<<3|(u.working?32:0)|(u.run>90?64:0)|(u.stun>0?128:0)|(u.hide>0?256:0)|(u.still>REST&&u.calm>REST?512:0)|(u.scared?1024:0)]),
     q:S.proj.map(p=>p.k==='arrow'?[0,p.id,r1(p.x),r1(p.y),r2(p.ang||0)]:[1,p.id,r1(p.x0),r1(p.y0),r1(p.tx),r1(p.ty),r2(p.t),r2(p.dur),r1(p.h)]),
     nd:S.nodes,e:outbox.slice(-120)};
@@ -773,7 +776,7 @@ function onSnap(m){
   if(S.mode!=='guest'||m.n!==S.n||m.mp!==S.map.seed){newGame('guest','normal',m.mp);S.n=m.n;net.snaps=[];net.walk.clear();net.rt=m.t;qKey='-'}
   S.nodes=S.map.nodes.map(n=>m.nd[n.m]);S.well.full=!!m.wl;net.snaps.push(m);if(net.snaps.length>40)net.snaps.shift();
   S.count=m.c;S.over=m.o>=0;S.winner=m.o;S.gaveUp=m.gg;S.paused=m.p>0;S.by=m.p-1;net.score=m.sc;net.ready=m.rd;
-  m.sd.forEach((d,i)=>{const s=S.sides[i];[s.gold,s.def]=d;s.base.max=BASE_HP+DEF_HP*s.def;s.wood=d[11];s.harv=d[12];s.tech=d[13];s.lv=d[14];s.stance=d[2]?'attack':'defend';s.base.hp=d[5];s.base.hitT=d[6]?.1:0;s.trained=d[7];s.kills=d[8];});
+  m.sd.forEach((d,i)=>{const s=S.sides[i];[s.gold,s.def]=d;s.base.max=BASE_HP+DEF_HP*s.def;s.train=d[3]?d[3].map(q=>[ORDER[q[0]],q[1]]):[];s.wood=d[11];s.harv=d[12];s.tech=d[13];s.lv=d[14];s.stance=d[2]?'attack':'defend';s.base.hp=d[5];s.base.hitT=d[6]?.1:0;s.trained=d[7];s.kills=d[8];});
 }
 function guestStep(dt){
   const Q=net.snaps;if(!Q.length)return;
@@ -815,7 +818,7 @@ addEventListener('beforeunload',e=>{if(net.role==='host'&&net.joined&&!net.left)
 let pool=null,jobId=0,solo=null;const waiting=new Map();
 function makePool(){
   pool=[];const n=clamp((navigator.hardwareConcurrency||4)-2,1,6);
-  try{for(let k=0;k<n;k++){const w=new Worker('worker.js?v=12');w.onmessage=e=>{const f=waiting.get(e.data.id);waiting.delete(e.data.id);if(f)f(e.data.r)};w.onerror=()=>{pool=[];for(const f of waiting.values())f(null);waiting.clear()};pool.push(w)}}catch(e){pool=[]}
+  try{for(let k=0;k<n;k++){const w=new Worker('worker.js?v=13');w.onmessage=e=>{const f=waiting.get(e.data.id);waiting.delete(e.data.id);if(f)f(e.data.r)};w.onerror=()=>{pool=[];for(const f of waiting.values())f(null);waiting.clear()};pool.push(w)}}catch(e){pool=[]}
 }
 function solve(view,i,jobs){
   if(!pool)makePool();

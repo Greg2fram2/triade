@@ -23,7 +23,7 @@ function observe(i){
   m.g=clamp(m.g,0,900);m.w=clamp(m.w,0,900);
 }
 function copyState(s,f){
-  const c={...s,mode:'sim',demo:false,fx:[],nodes:s.nodes.slice(),well:{...s.well},sides:s.sides.map(q=>({...q,base:{...q.base},ai:false,mem:null,job:null}))},M=new Map();
+  const c={...s,mode:'sim',demo:false,fx:[],nodes:s.nodes.slice(),well:{...s.well},sides:s.sides.map((q,n)=>({...q,train:n===f?[]:q.train.map(x=>x.slice()),base:{...q.base},ai:false,mem:null,job:null}))},M=new Map();
   c.units=s.units.map(u=>{const v={...u};M.set(u,v);return v});
   c.proj=s.proj.map(p=>p.k==='arrow'?{...p,t:p.t.isBase?c.sides[p.t.side].base:M.get(p.t)||{...p.t}}:{...p});
   if(f!=null){const q=c.sides[f],m=s.sides[1-f].mem;q.gold=m.g;q.wood=m.w;q.tech=m.tech;q.lv=m.lv;q.harv=q.wasH=1;if(!c.well.full)c.well.next=c.t+WELL_MIN*.6+Math.random()*WELL_VAR} /* le reste est inconnu */
@@ -41,6 +41,7 @@ function autoStance(i,m){
 function pilot(i,m){
   const s=S.sides[i],c={},e={},home=EDGE[i];let thr=false;for(const t of ORDER)c[t]=e[t]=0;
   for(const u of S.units){if(u.side===i)c[u.type]++;else{e[u.type]++;if(u.type!=='peon'&&Math.abs(u.x-home)<380)thr=true}}
+  for(const q of s.train)c[q[0]]++;
   s.harv=s.wood<50?1:s.wood>170?0:s.harv;
   if(c.peon<(thr?5:Math.min(12,5+S.t/9))&&S.t<150){enqueue(i,'peon');return}
   let b='grunt',bs=-99;
@@ -56,6 +57,7 @@ function pilot(i,m){
 function worth(i){
   const s=S.sides[i],left=Math.max(0,SUDDEN+30-S.t);let v=0;
   for(const u of S.units)if(u.side===i)v+=u.type==='peon'?20+Math.min(AI.PEON,left*.7):price(u.type)*(.35+.65*u.hp/u.max)*(isLv2(s,u.type)?1.2:1);
+  for(const q of s.train)v+=q[0]==='peon'?20+Math.min(AI.PEON,left*.7):price(q[0])*.95;
   v+=Math.min(450,s.gold+s.wood*.7)*AI.BANK;
   const k=AI.ASSET*Math.min(1,left/90);
   for(const t of TKEYS)if(hasTech(s,t))v+=(TECH[t].g+TECH[t].w)*k;
@@ -94,7 +96,7 @@ function simulate(view,i,o,model,seed){
 
 /* ---------- options et recherche ---------- */
 function choices(i){
-  const s=S.sides[i],c={};for(const t of ORDER)c[t]=0;for(const u of S.units)if(u.side===i)c[u.type]++;
+  const s=S.sides[i],c={};for(const t of ORDER)c[t]=0;for(const u of S.units)if(u.side===i)c[u.type]++;for(const q of s.train)c[q[0]]++;
   const o=[];
   if(c.peon<14&&S.t<150)o.push('peon');
   for(const t of ARMY)if(open_(s,t))o.push(t);

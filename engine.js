@@ -5,12 +5,12 @@ const TEAM=[{main:'#4f8ff7',dark:'#1f4fa8',light:'#a9c8ff'},{main:'#e5534b',dark
 /* Aucun bonus de dégâts entre unités : une flèche ou un rocher fait mal pareil à tout le monde.
    Les contres viennent de la portée, de la vitesse, de la collision, du bouclier et de la distance minimale. */
 const TYPES={
-  grunt:{name:'Grunt',cost:50,wood:0,hp:130,dmg:13,range:20,minRange:0,cd:.75,speed:62,sight:190,desc:'Bouclier en défense'},
-  archer:{name:'Archer',cost:40,wood:20,hp:60,dmg:15,range:160,minRange:0,cd:.8,speed:58,sight:220,desc:'Tire de loin'},
-  cavalry:{name:'Cavalier',cost:70,wood:0,hp:110,dmg:18,range:24,minRange:0,cd:.75,speed:135,sight:260,charge:50,desc:'Rapide, percute'},
-  catapult:{name:'Catapulte',cost:70,wood:50,hp:110,dmg:55,range:260,minRange:112,splash:46,cd:2.7,root:1.3,speed:42,sight:290,desc:'Zone, pas au contact'},
-  dragon:{name:'Dragon',cost:125,wood:60,hp:290,dmg:26,range:75,minRange:0,cd:1,speed:100,sight:240,splash:28,desc:'Vole : seuls les archers et les tours le touchent'},
-  peon:{name:'Paysan',cost:40,wood:0,hp:45,dmg:0,range:0,minRange:0,cd:1,speed:62,sight:85,desc:'Récolte or et bois'}
+  grunt:{name:'Grunt',cost:50,wood:0,train:2,hp:130,dmg:13,range:20,minRange:0,cd:.75,speed:62,sight:190,desc:'Bouclier en défense'},
+  archer:{name:'Archer',cost:40,wood:20,train:2.5,hp:60,dmg:15,range:160,minRange:0,cd:.8,speed:58,sight:220,desc:'Tire de loin'},
+  cavalry:{name:'Cavalier',cost:70,wood:0,train:3,hp:110,dmg:18,range:24,minRange:0,cd:.75,speed:135,sight:260,charge:50,desc:'Rapide, percute'},
+  catapult:{name:'Catapulte',cost:70,wood:50,train:4,hp:110,dmg:55,range:260,minRange:112,splash:46,cd:2.7,root:1.3,speed:42,sight:290,desc:'Zone, pas au contact'},
+  dragon:{name:'Dragon',cost:125,wood:60,train:6,hp:290,dmg:26,range:75,minRange:0,cd:1,speed:100,sight:240,splash:28,desc:'Vole : seuls les archers et les tours le touchent'},
+  peon:{name:'Paysan',cost:40,wood:0,train:2.5,hp:45,dmg:0,range:0,minRange:0,cd:1,speed:62,sight:85,desc:'Récolte or et bois'}
 };
 const ORDER=['peon','grunt','archer','catapult','cavalry','dragon'],ARMY=ORDER.slice(1);
 /* technologies : au départ, seulement paysans et grunts */
@@ -74,7 +74,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 /* ---------- state ---------- */
 let S;
-function mkSide(i,ai){return{i,ai,gold:START_G,wood:START_W,def:0,harv:1,tech:0,lv:0,stance:'defend',queue:[],want:null,wait:0,think:rnd(),trained:0,kills:0,
+function mkSide(i,ai){return{i,ai,gold:START_G,wood:START_W,def:0,harv:1,tech:0,lv:0,stance:'defend',train:[],want:null,wait:0,think:rnd(),trained:0,kills:0,
   base:{side:i,isBase:true,hp:BASE_HP,max:BASE_HP,edge:EDGE[i],cd:0}}}
 /* mode : demo (fond du menu), solo (contre l'ordi), host (simule la partie), guest (affiche ce que l'hôte envoie) */
 function newGame(mode,diff='normal',seed=Math.floor(Math.random()*2**31)){
@@ -96,8 +96,9 @@ function levelUp(i,t){const s=S.sides[i],[g,w]=LVCOST[t];if(S.t>SUDDEN||!open_(s
   s.gold-=g;s.wood-=w;s.lv|=1<<ORDER.indexOf(t);
   if(S.mode!=='sim')for(const u of S.units)if(u.side===i&&u.type===t&&!u.hide)emit(['u',Math.round(u.x),Math.round(u.y-(t==='dragon'?FLY:0))]);
   if(t==='grunt')for(const u of S.units)if(u.side===i&&u.type===t){u.hp*=LV2.hp;u.max*=LV2.hp}return true}
-const pop=i=>S.units.reduce((a,u)=>a+(u.side===i),0);
-function enqueue(i,t){const s=S.sides[i],T=TYPES[t];if(!open_(s,t)||!canPay(s,T.cost,T.wood)||pop(i)>=MAXPOP)return false;s.gold-=T.cost;s.wood-=T.wood;spawn(i,t);return true} /* production immédiate */
+const pop=i=>S.units.reduce((a,u)=>a+(u.side===i),0)+S.sides[i].train.length;
+const inTrain=(s,t)=>s.train.reduce((a,q)=>a+(q[0]===t),0);
+function enqueue(i,t){const s=S.sides[i],T=TYPES[t];if(!open_(s,t)||!canPay(s,T.cost,T.wood)||pop(i)>=MAXPOP)return false;s.gold-=T.cost;s.wood-=T.wood;s.train.push([t,T.train]);return true} /* pas de file : tout ce qui est payé se forme en même temps */
 function fortify(i){const s=S.sides[i],D=DEF[s.def+1];if(!D||!canPay(s,D.g,D.w))return false;s.gold-=D.g;s.wood-=D.w;s.def++;s.base.max+=DEF_HP;s.base.hp+=DEF_HP;return true}
 function spawn(i,t){
   const T=TYPES[t],d=i?-1:1,P=t==='peon',hp=T.hp*hpMul(i,t);
@@ -313,7 +314,7 @@ function aiPick(theirs,mine,smart,me){
 }
 function aiThink(i){
   const me=S.sides[i],d=S.demo?DIFF.normal:DIFF[S.diff],army=u=>!u.dead&&u.type!=='peon';
-  const mine=S.units.filter(u=>u.side===i&&army(u)),theirs=S.units.filter(u=>u.side!==i&&army(u)),peons=S.units.filter(u=>u.side===i&&u.type==='peon').length;
+  const mine=S.units.filter(u=>u.side===i&&army(u)).concat(me.train.filter(q=>q[0]!=='peon').map(q=>({type:q[0],hp:1,max:1}))),theirs=S.units.filter(u=>u.side!==i&&army(u)),peons=S.units.filter(u=>u.side===i&&u.type==='peon').length+inTrain(me,'peon');
   const mv=val(mine),pv=val(theirs);
   const threat=theirs.some(u=>Math.abs(u.x-me.base.edge)<300);
   if(S.t<=SUDDEN){
@@ -337,6 +338,7 @@ function update(dt){
   for(const s of S.sides){
     orderChanged(s);harvestChanged(s);
     s.gold+=income(s)*dt;
+    if(s.train.length){let out=false;for(const q of s.train)if((q[1]-=dt)<=0)out=true;if(out){const go=s.train.filter(q=>q[1]<=0);s.train=s.train.filter(q=>q[1]>0);for(const q of go)spawn(s.i,q[0])}}
 
     if(s.ai&&!s.bot){s.think-=dt;if(s.think<=0){s.think=(S.demo?DIFF.normal:DIFF[S.diff]).think*(s.i===0?1:1);aiThink(s.i)}}
   }

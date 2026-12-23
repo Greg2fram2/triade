@@ -21,7 +21,7 @@ Au départ, seulement paysans et grunts. Trois technologies à acheter : archers
 
 **Carte** : générée au début de chaque partie, toujours symétrique. Rivières au centre, devant les châteaux, ou nulle part ; gisements à des endroits et en quantités variables ; buissons qui coupent la vue ; parfois un puits central, qui se remplit à des moments aléatoires et donne 200 d'or au camp du premier qui le touche.
 
-Les unités sont formées instantanément, dans la limite de 40.
+Chaque unité met un peu de temps à se former (de 2 s pour un grunt à 6 s pour un dragon), mais il n'y a pas de file : tout ce qui est payé se forme en même temps, dans la limite de 40.
 
 Une rivière ralentit tout le monde sauf les dragons et casse l'élan des cavaliers. L'or coule de plus en plus vite, mort subite à 3:00 (plus d'amélioration d'unités à partir de là).
 
