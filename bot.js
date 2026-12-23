@@ -10,7 +10,7 @@ const AI={H:34,DT:.06,HOLD:9,STICK:18,
 /* ---------- ce que l'IA sait de l'adversaire ---------- */
 function observe(i){
   const me=S.sides[i],f=1-i,F=S.sides[f];
-  const m=me.mem||(me.mem={ids:{},carry:{},g:180,w:80,tech:0,lv:0,def:0,t:0,first:true});
+  const m=me.mem||(me.mem={ids:{},carry:{},g:START_G,w:START_W,tech:0,lv:0,def:0,t:0,first:true});
   const dt=S.t-m.t;m.t=S.t;m.g+=BASE_INC*boom()*dt;const seen={};
   for(const u of S.units){if(u.side!==f)continue;seen[u.type]=1;
     if(!m.ids[u.id]){m.ids[u.id]=1;if(!m.first){m.g-=TYPES[u.type].cost;m.w-=TYPES[u.type].wood}
@@ -23,10 +23,10 @@ function observe(i){
   m.g=clamp(m.g,0,900);m.w=clamp(m.w,0,900);
 }
 function copyState(s,f){
-  const c={...s,mode:'sim',demo:false,fx:[],nodes:s.nodes.slice(),sides:s.sides.map(q=>({...q,queue:q.queue.slice(),base:{...q.base},ai:false,mem:null,job:null}))},M=new Map();
+  const c={...s,mode:'sim',demo:false,fx:[],nodes:s.nodes.slice(),well:{...s.well},sides:s.sides.map(q=>({...q,base:{...q.base},ai:false,mem:null,job:null}))},M=new Map();
   c.units=s.units.map(u=>{const v={...u};M.set(u,v);return v});
   c.proj=s.proj.map(p=>p.k==='arrow'?{...p,t:p.t.isBase?c.sides[p.t.side].base:M.get(p.t)||{...p.t}}:{...p});
-  if(f!=null){const q=c.sides[f],m=s.sides[1-f].mem;q.gold=m.g;q.wood=m.w;q.tech=m.tech;q.lv=m.lv;q.queue=[];q.trainT=0;q.harv=1} /* le reste est inconnu */
+  if(f!=null){const q=c.sides[f],m=s.sides[1-f].mem;q.gold=m.g;q.wood=m.w;q.tech=m.tech;q.lv=m.lv;q.harv=q.wasH=1;if(!c.well.full)c.well.next=c.t+WELL_MIN*.6+Math.random()*WELL_VAR} /* le reste est inconnu */
   return c;
 }
 
@@ -41,9 +41,7 @@ function autoStance(i,m){
 function pilot(i,m){
   const s=S.sides[i],c={},e={},home=EDGE[i];let thr=false;for(const t of ORDER)c[t]=e[t]=0;
   for(const u of S.units){if(u.side===i)c[u.type]++;else{e[u.type]++;if(u.type!=='peon'&&Math.abs(u.x-home)<380)thr=true}}
-  for(const t of s.queue)c[t]++;
   s.harv=s.wood<50?1:s.wood>170?0:s.harv;
-  if(s.queue.length>=2)return;
   if(c.peon<(thr?5:Math.min(12,5+S.t/9))&&S.t<150){enqueue(i,'peon');return}
   let b='grunt',bs=-99;
   for(const t of ARMY){let x=W0[t]-c[t]*.3-(open_(s,t)?0:1)+(m.focus===t?1.6:0)+(t==='catapult'&&s.stance==='attack'?.6:0);for(const k in VS[t])x+=e[k]*VS[t][k];if(x>bs){bs=x;b=t}}
@@ -58,7 +56,6 @@ function pilot(i,m){
 function worth(i){
   const s=S.sides[i],left=Math.max(0,SUDDEN+30-S.t);let v=0;
   for(const u of S.units)if(u.side===i)v+=u.type==='peon'?20+Math.min(AI.PEON,left*.7):price(u.type)*(.35+.65*u.hp/u.max)*(isLv2(s,u.type)?1.2:1);
-  for(const t of s.queue)v+=price(t)*.9;
   v+=Math.min(450,s.gold+s.wood*.7)*AI.BANK;
   const k=AI.ASSET*Math.min(1,left/90);
   for(const t of TKEYS)if(hasTech(s,t))v+=(TECH[t].g+TECH[t].w)*k;
@@ -97,7 +94,7 @@ function simulate(view,i,o,model,seed){
 
 /* ---------- options et recherche ---------- */
 function choices(i){
-  const s=S.sides[i],c={};for(const t of ORDER)c[t]=0;for(const u of S.units)if(u.side===i)c[u.type]++;for(const t of s.queue)c[t]++;
+  const s=S.sides[i],c={};for(const t of ORDER)c[t]=0;for(const u of S.units)if(u.side===i)c[u.type]++;
   const o=[];
   if(c.peon<14&&S.t<150)o.push('peon');
   for(const t of ARMY)if(open_(s,t))o.push(t);
@@ -133,7 +130,7 @@ function botStep(i,solve){
       if(p){const q=costOf(i,p);me.harv=me.wood<q[1]?(me.gold>q[0]?2:1):me.wood>q[1]+120?0:1;
         if(buy(i,p)){b.plan={...b.plan,p:'',done:p};b.again=true}}
       if(S.t<=SUDDEN)me.stance=b.plan.s==='auto'?autoStance(i,b.go):b.plan.s;
-      if(me.gold>260&&me.queue.length<2)pilot(i,{focus:ARMY.includes(b.plan.done||p)?b.plan.done||p:null});
+      if(me.gold>260)pilot(i,{focus:ARMY.includes(b.plan.done||p)?b.plan.done||p:null});
     }
   }
   if(b.busy||!me.mem)return;

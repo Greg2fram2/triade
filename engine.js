@@ -5,12 +5,12 @@ const TEAM=[{main:'#4f8ff7',dark:'#1f4fa8',light:'#a9c8ff'},{main:'#e5534b',dark
 /* Aucun bonus de dégâts entre unités : une flèche ou un rocher fait mal pareil à tout le monde.
    Les contres viennent de la portée, de la vitesse, de la collision, du bouclier et de la distance minimale. */
 const TYPES={
-  grunt:{name:'Grunt',cost:50,wood:0,hp:130,dmg:13,range:20,minRange:0,cd:.75,speed:62,train:1.0,sight:190,desc:'Bouclier en défense'},
-  archer:{name:'Archer',cost:40,wood:20,hp:60,dmg:15,range:160,minRange:0,cd:.8,speed:58,train:1.2,sight:220,desc:'Tire de loin'},
-  cavalry:{name:'Cavalier',cost:70,wood:0,hp:90,dmg:18,range:24,minRange:0,cd:.75,speed:135,train:1.5,sight:260,charge:50,desc:'Rapide, percute'},
-  catapult:{name:'Catapulte',cost:70,wood:50,hp:110,dmg:55,range:260,minRange:112,splash:46,cd:2.7,speed:42,train:2.0,sight:290,desc:'Zone, pas au contact'},
-  dragon:{name:'Dragon',cost:125,wood:60,hp:290,dmg:26,range:75,minRange:0,cd:1,speed:80,train:3.0,sight:240,splash:28,desc:'Vole : seuls les archers et les tours le touchent'},
-  peon:{name:'Paysan',cost:40,wood:0,hp:45,dmg:0,range:0,minRange:0,cd:1,speed:62,train:1.2,sight:85,desc:'Récolte or et bois'}
+  grunt:{name:'Grunt',cost:50,wood:0,hp:130,dmg:13,range:20,minRange:0,cd:.75,speed:62,sight:190,desc:'Bouclier en défense'},
+  archer:{name:'Archer',cost:40,wood:20,hp:60,dmg:15,range:160,minRange:0,cd:.8,speed:58,sight:220,desc:'Tire de loin'},
+  cavalry:{name:'Cavalier',cost:70,wood:0,hp:110,dmg:18,range:24,minRange:0,cd:.75,speed:135,sight:260,charge:50,desc:'Rapide, percute'},
+  catapult:{name:'Catapulte',cost:70,wood:50,hp:110,dmg:55,range:260,minRange:112,splash:46,cd:2.7,root:1.3,speed:42,sight:290,desc:'Zone, pas au contact'},
+  dragon:{name:'Dragon',cost:125,wood:60,hp:290,dmg:26,range:75,minRange:0,cd:1,speed:80,sight:240,splash:28,desc:'Vole : seuls les archers et les tours le touchent'},
+  peon:{name:'Paysan',cost:40,wood:0,hp:45,dmg:0,range:0,minRange:0,cd:1,speed:62,sight:85,desc:'Récolte or et bois'}
 };
 const ORDER=['peon','grunt','archer','catapult','cavalry','dragon'],ARMY=ORDER.slice(1);
 /* technologies : au départ, seulement paysans et grunts */
@@ -18,7 +18,7 @@ const TECH={tir:{name:'Archers et catapultes',g:100,w:50,units:['archer','catapu
 const TKEYS=Object.keys(TECH),TOF={};for(const k of TKEYS)for(const u of TECH[k].units)TOF[u]=k;
 /* niveau 2 d'une unité : vaut aussi pour celles déjà sur le terrain */
 const LV2={hp:1.4,range:1.3,dmg:1.3,rate:1.2}, /* grunt : vie ; archer : portée ; cavalier : dégâts et charge ; catapulte : cadence */
-  LVCOST={peon:[60,30],grunt:[80,40],archer:[80,60],catapult:[100,80],cavalry:[90,50],dragon:[150,120]},CARRY2=5; /* paysan : 10 par voyage, puis 15 ; dragon : souffle de zone */
+  LVCOST={peon:[160,90],grunt:[80,40],archer:[80,60],catapult:[100,80],cavalry:[90,50],dragon:[150,120]},CARRY2=5; /* paysan : 10 par voyage, puis 15 ; dragon : souffle de zone */
 const FEAR=115,CLEAR=170,HIDE=2; /* paysans : distance qui fait peur, distance jugée sûre, temps minimum à l'abri (s) */
 const REST=2.5,HEAL=.03; /* soin : après 2,5 s immobile et hors combat, 3 % de vie par seconde */
 const MOAT=46,MOAT_DMG=6,MOAT_CD=.5; /* douves (château niveau 2) : distance au mur, dégâts, intervalle */
@@ -27,17 +27,43 @@ const SHIELD=.1,SHIELD_ROCK=.3,DODGE=.5,LEAD=.1; /* bouclier levé : 10 % des d�
 /* défense du château : les tours couvrent la ligne de défense, tuent un grunt en 3 tirs, et portent un peu moins loin que les catapultes (260).
    cd = temps entre deux salves, raccourci par chaque paysan réfugié à l'intérieur (GARRISON). */
 const DEF=[{g:0,w:0,range:230,n:1,dmg:45,cd:1.5},{g:80,w:80,range:236,n:1,dmg:45,cd:1.05},{g:120,w:140,range:242,n:2,dmg:45,cd:1.4},{g:160,w:200,range:248,n:2,dmg:45,cd:1.05}],DEF_HP=250,GARRISON=.12;
-const CARRY=10,WORK=1.6,BASE_INC=6,START_PEONS=3,HARV=['Or','Mixte','Bois'],HARV_W=[0,.45,1];
-/* gisements, symétriques gauche/droite ; m = indice du gisement miroir */
-const NODES=[
-  {k:'g',x:285,y:72,r:28,amt:500,m:1},{k:'g',x:915,y:72,r:28,amt:500,m:0},
-  {k:'w',x:285,y:418,r:30,amt:500,m:3},{k:'w',x:915,y:418,r:30,amt:500,m:2},
-  {k:'w',x:440,y:160,r:26,amt:600,m:5},{k:'w',x:760,y:160,r:26,amt:600,m:4},
-  {k:'g',x:440,y:330,r:25,amt:600,m:7},{k:'g',x:760,y:330,r:25,amt:600,m:6},
-  {k:'g',x:600,y:245,r:27,amt:1000,m:8},{k:'w',x:600,y:70,r:30,amt:500,m:9},{k:'w',x:600,y:420,r:30,amt:500,m:10}];
-const ROCKS=[{x:528,y:245,r:17},{x:672,y:245,r:17}],RIVER=[576,624],MUD=.6;
+const START_G=130,START_W=80,CARRY=10,WORK=1.6,BASE_INC=6,START_PEONS=3,HARV=['Or','Mixte','Bois'],HARV_W=[0,.45,1];
+/* ---------- carte : tirée au sort à chaque partie, toujours symétrique gauche/droite ----------
+   nodes : gisements (m = indice du gisement miroir) ; rocks : rochers ; rivers : ralentissent ; bushes : coupent les lignes de vue ;
+   well : puits à or au centre, qui se remplit de temps en temps. */
+const MUD=.6,WELL_GOLD=200,WELL_R=20,WELL_MIN=18,WELL_VAR=27;
+function genMap(seed){
+  const R=rng(seed),rr=(a,b)=>a+R()*(b-a),M={seed,nodes:[],rocks:[],rivers:[],bushes:[],well:null},solid=[];
+  /* rivières : au centre, devant chaque château, les deux, ou aucune */
+  const kind=R();if(kind<.36||kind>.86)M.rivers.push({x:600,w:rr(38,62),a:0,k:0,p:0});
+  if(kind>=.36&&kind<.74||kind>.86){const x=rr(395,455),v={x,w:rr(32,48),a:rr(6,20),k:rr(.012,.022),p:rr(0,6)};M.rivers.push(v,{...v,x:W-x,a:-v.a})}
+  if(R()<.55){M.well={x:600,y:MID};solid.push({x:600,y:MID,r:WELL_R+16})}
+  const free=(x,y,q,gap)=>solid.every(o=>hyp(o.x-x,o.y-y)>o.r+q+gap&&hyp(W-o.x-x,o.y-y)>o.r+q+gap)&&(x>600-q-14&&x<600?false:true);
+  const wet=(x,y,q)=>M.rivers.some(v=>Math.abs(x-riverX(v,y))<v.w/2+q);
+  const node=(k,x,y,r,amt)=>{const i=M.nodes.length;amt=Math.round(amt/10)*10;if(x===600)M.nodes.push({k,x,y,r,amt,m:i});else M.nodes.push({k,x,y,r,amt,m:i+1},{k,x:W-x,y,r,amt,m:i});solid.push({x,y,r})};
+  const place=(k,x0,x1,edge,a0,a1)=>{for(let n=0;n<60;n++){const r=k==='g'?rr(23,29):rr(25,31),x=rr(x0,x1),y=edge?(R()<.5?rr(66,74):rr(416,424)):R()<.5?rr(150,200):rr(290,340);
+    if(!free(x,y,r,34)||wet(x,y,r+2)||x<385&&Math.abs(y-MID)<95)continue;node(k,x,y,r,rr(a0,a1));return true}return false};
+  place('g',235,340,true,280,560);place('w',235,340,true,280,560);            /* de quoi démarrer près du château */
+  place('g',370,535,R()<.35,350,850);place('w',370,535,R()<.35,350,850);      /* plus loin, plus exposé */
+  if(R()<.45)place(R()<.55?'g':'w',300,535,R()<.5,200,500);
+  if(!M.well&&R()<.65&&free(600.01,MID,26,34))node('g',600,MID,27,rr(600,1200));
+  for(const y of[70,420])if(R()<.6&&free(600.01,y,30,30))node(R()<.5?'g':'w',600,y,28,rr(250,650));
+  for(let n=Math.floor(rr(0,4)),q=0;n>0&&q<40;q++){const g=rr(13,23),x=rr(390,560),y=rr(130,360);if(!free(x,y,g,36))continue;M.rocks.push({x,y,r:g},{x:W-x,y,r:g});solid.push({x,y,r:g});n--}
+  for(let n=Math.floor(rr(1,5)),q=0;n>0&&q<60;q++){const g=rr(26,42),x=rr(345,565),y=rr(LT+15,LB-15);
+    if(wet(x,y,g*.6)||!solid.every(o=>hyp(o.x-x,o.y-y)>o.r+g*.75)||M.bushes.some(b=>hyp(b.x-x,b.y-y)<b.r+g))continue;M.bushes.push({x,y,r:g},{x:W-x,y,r:g});n--}
+  return M;
+}
+const riverX=(v,y)=>v.x+v.a*Math.sin(y*v.k+v.p);
+function inRiver(x,y){const V=S.map.rivers;for(let i=0;i<V.length;i++){const v=V[i],d=x-(v.a?riverX(v,y):v.x);if(d<v.w/2&&d>-v.w/2)return true}return false}
+/* un buisson entre deux unités les cache l'une à l'autre ; tapi dans un buisson, on voit dehors sans être vu */
+function bushBetween(u,e){
+  const B=S.map.bushes;if(!B.length)return false;const dx=e.x-u.x,dy=e.y-u.y,l2=dx*dx+dy*dy||1;
+  for(let i=0;i<B.length;i++){const b=B[i],r2=b.r*b.r,ax=b.x-u.x,ay=b.y-u.y;if(ax*ax+ay*ay<r2)continue;
+    let k=(ax*dx+ay*dy)/l2;if(k<=0)continue;if(k>1)k=1;const px=ax-k*dx,py=ay-k*dy;if(px*px+py*py<r2*.72)return true}
+  return false;
+}
 const DIFF={easy:{label:'Facile',inc:.85,think:1.5,smart:.35},normal:{label:'Normal',inc:1,think:.7,smart:.75},hard:{label:'Difficile',inc:1.2,think:.4,smart:.95},expert:{label:'Expert',inc:1,think:9,smart:1}};
-const MAXQ=5,BASE_HP=1400,MAXPOP=40,SUDDEN=180,SUDDEN_DPS=15;
+const BASE_HP=1400,MAXPOP=40,SUDDEN=180,SUDDEN_DPS=15;
 const boom=()=>1+S.t/120; /* l'or coule de plus en plus vite */
 
 const CLOSE=34,CLOSE_DMG=.5; /* archer gêné par un ennemi au contact : distance, dégâts */
@@ -48,11 +74,12 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 /* ---------- state ---------- */
 let S;
-function mkSide(i,ai){return{i,ai,gold:180,wood:80,def:0,harv:1,tech:0,lv:0,stance:'defend',queue:[],trainT:0,want:null,wait:0,think:rnd(),trained:0,kills:0,
+function mkSide(i,ai){return{i,ai,gold:START_G,wood:START_W,def:0,harv:1,tech:0,lv:0,stance:'defend',queue:[],want:null,wait:0,think:rnd(),trained:0,kills:0,
   base:{side:i,isBase:true,hp:BASE_HP,max:BASE_HP,edge:EDGE[i],cd:0}}}
 /* mode : demo (fond du menu), solo (contre l'ordi), host (simule la partie), guest (affiche ce que l'hôte envoie) */
-function newGame(mode,diff='normal'){
-  S={mode,diff,demo:mode==='demo',t:0,tick:0,n:0,count:mode==='demo'?0:3,over:false,winner:null,paused:false,by:0,units:[],proj:[],fx:[],uid:0,nodes:NODES.map(n=>n.amt),
+function newGame(mode,diff='normal',seed=Math.floor(Math.random()*2**31)){
+  const map=genMap(seed);
+  S={map,well:{full:false,next:WELL_MIN+rnd()*WELL_VAR},mode,diff,demo:mode==='demo',t:0,tick:0,n:0,count:mode==='demo'?0:3,over:false,winner:null,paused:false,by:0,units:[],proj:[],fx:[],uid:0,nodes:map.nodes.map(n=>n.amt),
     sides:[mkSide(0,mode==='demo'),mkSide(1,mode==='demo'||mode==='solo')]};
   if(diff==='expert')S.sides[1].bot=true;
   if(mode!=='guest')for(let k=0;k<START_PEONS;k++){spawn(0,'peon');spawn(1,'peon')}
@@ -69,13 +96,13 @@ function levelUp(i,t){const s=S.sides[i],[g,w]=LVCOST[t];if(S.t>SUDDEN||!open_(s
   s.gold-=g;s.wood-=w;s.lv|=1<<ORDER.indexOf(t);
   if(S.mode!=='sim')for(const u of S.units)if(u.side===i&&u.type===t&&!u.hide)emit(['u',Math.round(u.x),Math.round(u.y-(t==='dragon'?FLY:0))]);
   if(t==='grunt')for(const u of S.units)if(u.side===i&&u.type===t){u.hp*=LV2.hp;u.max*=LV2.hp}return true}
-const pop=i=>S.units.reduce((a,u)=>a+(u.side===i),0)+S.sides[i].queue.length;
-function enqueue(i,t){const s=S.sides[i],T=TYPES[t];if(!open_(s,t)||s.queue.length>=MAXQ||!canPay(s,T.cost,T.wood)||pop(i)>=MAXPOP)return false;s.gold-=T.cost;s.wood-=T.wood;s.queue.push(t);return true}
+const pop=i=>S.units.reduce((a,u)=>a+(u.side===i),0);
+function enqueue(i,t){const s=S.sides[i],T=TYPES[t];if(!open_(s,t)||!canPay(s,T.cost,T.wood)||pop(i)>=MAXPOP)return false;s.gold-=T.cost;s.wood-=T.wood;spawn(i,t);return true} /* production immédiate */
 function fortify(i){const s=S.sides[i],D=DEF[s.def+1];if(!D||!canPay(s,D.g,D.w))return false;s.gold-=D.g;s.wood-=D.w;s.def++;s.base.max+=DEF_HP;s.base.hp+=DEF_HP;return true}
 function spawn(i,t){
   const T=TYPES[t],d=i?-1:1,P=t==='peon',hp=T.hp*hpMul(i,t);
   S.units.push({id:++S.uid,side:i,type:t,x:EDGE[i]+d*12,y:MID+(rnd()-.5)*90,py:MID+(rnd()-.5)*(P?120:230),hp,max:hp,moat:0,cd:rnd()*.4,atk:0,walk:rnd()*6,face:d,dead:false,hitT:0,
-    flee:false,still:0,calm:9,hide:0,scared:false,run:0,stun:0,vx:0,vy:0,shield:false,carry:0,load:0,job:null,node:-1,work:0,working:false});
+    root:0,flee:false,still:0,calm:9,hide:0,scared:false,run:0,stun:0,vx:0,vy:0,shield:false,carry:0,load:0,job:null,node:-1,work:0,working:false});
   if(!P)S.sides[i].trained++;
 }
 
@@ -111,12 +138,13 @@ function attack(u,t){
   else if(u.type==='archer'){const close=S.units.some(e=>e.side!==u.side&&!e.dead&&(e.type==='grunt'||e.type==='cavalry')&&hyp(e.x-u.x,e.y-u.y)<CLOSE); /* gêné au corps à corps */
     S.proj.push({k:'arrow',src:'archer',side:u.side,x:u.x+u.face*10,y:u.y-12,t,close,dmg:T.dmg*pw*(close?CLOSE_DMG:1),sp:460,id:++S.uid});emit(['s','bow'])}
   else{ /* la catapulte vise là où la cible sera, à peu près */
-    const e=9,d0=hyp(p.x-u.x,p.y-u.y),dur=Math.max(.75,d0/210); /* boulet lent : précis sur une cible immobile, facile à éviter en courant */
-    const tx=t.isBase?p.x+(u.side?-15:15):p.x+t.vx*dur*LEAD+(rnd()-.5)*2*e,ty=p.y+(t.isBase?0:t.vy*dur*LEAD)+(rnd()-.5)*2*e;
+    u.root=T.root;const e=9,d0=hyp(p.x-u.x,p.y-u.y),dur=Math.max(.75,d0/210); /* boulet lent : précis sur une cible immobile, facile à éviter en courant */
+    const tx=t.isBase?p.x+(u.side?-T.splash+12:T.splash-12):p.x+t.vx*dur*LEAD+(rnd()-.5)*2*e,ty=p.y+(t.isBase?0:t.vy*dur*LEAD)+(rnd()-.5)*2*e;
     S.proj.push({k:'rock',side:u.side,x0:u.x,y0:u.y-24,tx,ty,t:0,dur,h:Math.max(40,d0*.35),dmg:T.dmg*pw,splash:T.splash,id:++S.uid})}
 }
 const FLY=36; /* altitude du dragon à l'écran */
 function allyNear(side,e){for(const o of S.units)if(o.side===side&&!o.dead&&o.type!=='peon'){const x=o.x-e.x,y=o.y-e.y;if(x*x+y*y<1764)return true}return false}
+const arrowSees=(u,e)=>u.type==='dragon'||e.type==='dragon'; /* un dragon voit et se voit par-dessus les buissons */
 function findTarget(u){
   const T=TYPES[u.type],def=S.sides[u.side].stance==='defend';let best=null,bs=1e9;
   const wall=def&&u.type==='grunt',far=Math.max(T.sight,reach(u)+45); /* en défense les grunts tiennent la ligne derrière leur bouclier, et n'interceptent que ce qui vient au contact */
@@ -125,6 +153,7 @@ function findTarget(u){
     if(e.side===u.side||e.dead||e.type==='peon'||e.type==='dragon'&&!arch||e.x>=hi||e.x<=lo)continue; /* seuls les archers touchent un dragon ; en défense on ne quitte pas sa zone */
     const mx=wall?(e.type==='grunt'||e.type==='cavalry'?200:70):far,dx=e.x-u.x,dy=e.y-u.y;if(dx>mx||dx<-mx)continue;
     const d2=dx*dx+dy*dy;if(d2>mx*mx)continue;const d=Math.sqrt(d2);
+    if(d>55&&!arrowSees(u,e)&&bushBetween(u,e))continue;
     let s=d;
     if(cat){if(d<T.minRange)s+=500;else if(allyNear(u.side,e))continue} /* pas de tir dans la mêlée : elle toucherait les siens */
     if(arch&&(e.shield||galloping(e)))s+=60;
@@ -137,11 +166,12 @@ function findTarget(u){
 function moveTo(u,tx,ty,sp,dt){
   const dx=tx-u.x,dy=ty-u.y,d=hyp(dx,dy);if(d<1)return;
   if(u.type==='dragon'){const s=Math.min(d,sp*dt);u.x+=dx/d*s;u.y+=dy/d*s;u.moving=true;if(Math.abs(dx)>2)u.face=Math.sign(dx);return} /* il vole */
-  if(u.x>RIVER[0]&&u.x<RIVER[1]){sp*=MUD;u.run=0}
+  if(inRiver(u.x,u.y)){sp*=MUD;u.run=0}
   const s=Math.min(d,sp*dt);let nx=u.x+dx/d*s,ny=u.y+dy/d*s;
-  for(let i=0;i<NODES.length+ROCKS.length;i++){
-    let o;if(i<NODES.length){if(S.nodes[i]<=0)continue;o=NODES[i]}else o=ROCKS[i-NODES.length];
-    const ox=nx-o.x,R=o.r+6;if(ox>=R||ox<=-R)continue;const oy=ny-o.y;if(ox*ox+oy*oy>=R*R)continue;
+  const N=S.map.nodes,K=S.map.rocks,nn=N.length,nk=nn+K.length+(S.map.well?1:0);
+  for(let i=0;i<nk;i++){
+    let o;if(i<nn){if(S.nodes[i]<=0)continue;o=N[i]}else o=i<nn+K.length?K[i-nn]:S.map.well;
+    const ox=nx-o.x,R=(o.r||WELL_R)+6;if(ox>=R||ox<=-R)continue;const oy=ny-o.y;if(ox*ox+oy*oy>=R*R)continue;
     const q=hyp(ox,oy)||1,ax=ox/q,ay=oy/q;let px=-ay,py=ax,dt2=px*dx+py*dy;
     if(Math.abs(dt2)<d*.08)dt2=(Math.abs(py)>.3?py:px)*(o.y<LT+5?1:o.y>LB-5?-1:u.id%2?1:-1); /* pile en face : on choisit un côté et on s'y tient */
     if(dt2<0){px=-px;py=-py}nx=o.x+ax*R+px*s;ny=o.y+ay*R+py*s;
@@ -151,10 +181,27 @@ function moveTo(u,tx,ty,sp,dt){
 
 /* paysan : va au gisement le plus proche du château, récolte, rapporte ; fuit si un soldat approche */
 function pickNode(u){
-  const me=S.sides[u.side],P=S.units.filter(o=>o.side===u.side&&o.type==='peon'&&!o.dead&&o!==u);
-  const near=k=>{let b=-1,bd=1e9;NODES.forEach((n,i)=>{if(n.k!==k||S.nodes[i]<=0||danger(u.side,n.x,n.y,CLEAR))return;const d=Math.abs(n.x-EDGE[u.side])+Math.abs(n.y-u.y)*.1;if(d<bd){bd=d;b=i}});return b};
-  const want=P.filter(o=>o.job==='w').length<HARV_W[me.harv]*(P.length+1)-.3?'w':'g';
-  u.node=near(want);u.job=want;if(u.node<0){u.job=want==='w'?'g':'w';u.node=near(u.job)}
+  const me=S.sides[u.side],N=S.map.nodes,home=EDGE[u.side];let wood=0,n=1,well=false;
+  for(const o of S.units)if(o.side===u.side&&o.type==='peon'&&o!==u){n++;if(o.job==='w')wood++;if(o.node===WELL)well=true}
+  /* le puits est plein et personne n'y court : ce paysan tente sa chance */
+  if(S.well.full&&!well&&me.harv!==2&&!danger(u.side,S.map.well.x,S.map.well.y,CLEAR)){u.node=WELL;u.job='g';return}
+  /* gisement sûr le plus proche, d'abord dans sa moitié de carte */
+  const near=k=>{let b=-1,bd=1e9;for(let i=0;i<N.length;i++){const q=N[i];if(q.k!==k||S.nodes[i]<=0||danger(u.side,q.x,q.y,CLEAR))continue;
+    const far=Math.abs(q.x-home),d=hyp(far,(q.y-MID)*.8)+(far>480?1000:0);if(d<bd){bd=d;b=i}}return b};
+  const left=k=>N.some((q,i)=>q.k===k&&S.nodes[i]>0&&Math.abs(q.x-home)<480);
+  let want=wood<HARV_W[me.harv]*n-.3?'w':'g';
+  if(!left(want)&&left(want==='g'?'w':'g'))want=want==='g'?'w':'g'; /* on ne change de ressource que si elle est épuisée de son côté, jamais par simple peur */
+  u.job=want;u.node=near(want);
+}
+const WELL=99;
+/* changement de consigne : ceux qui partent à vide se réorientent tout de suite */
+function harvestChanged(s){if(s.harv===s.wasH)return;s.wasH=s.harv;for(const u of S.units)if(u.side===s.i&&u.type==='peon'&&!u.carry&&!u.scared&&u.hide<=0&&u.node!==WELL){u.node=-1;u.job=null;u.work=0}}
+function updWell(dt){
+  const w=S.map.well,q=S.well;if(!w)return;
+  if(!q.full){if(S.t>=q.next){q.full=true;emit(['w',w.x,w.y,1])}return}
+  for(const u of S.units)if(!u.dead&&u.hide<=0&&hyp(u.x-w.x,u.y-w.y)<WELL_R+15){
+    S.sides[u.side].gold+=WELL_GOLD;q.full=false;q.next=S.t+WELL_MIN+rnd()*WELL_VAR;if(u.node===WELL)u.node=-1;
+    emit(['w',w.x,w.y,0,u.side]);return}
 }
 function danger(side,x,y,d){const us=S.units;for(let k=0;k<us.length;k++){const e=us[k];if(e.side===side||e.dead||e.type==='peon')continue;const a=e.x-x;if(a>=d||a<=-d)continue;const b=e.y-y;if(a*a+b*b<d*d)return true}return false}
 function updPeon(u,dt){
@@ -167,10 +214,11 @@ function updPeon(u,dt){
     pickNode(u);if(u.node<0){u.hide=.6;return}u.scared=false;
   }
   if(!u.scared&&danger(u.side,u.x,u.y,FEAR)){u.scared=true;u.work=0}
-  if(u.scared){if(atHome){u.hide=HIDE;return}moveTo(u,home,MID+(u.py-MID)*.6,T.speed*1.35,dt);return}
+  if(u.scared){if(atHome){u.hide=HIDE;return}moveTo(u,home,MID+(u.py-MID)*.6,T.speed*2.1,dt);return}
   if(u.carry){moveTo(u,home,MID+(u.py-MID)*.8,T.speed,dt);return}
-  if(u.node<0||S.nodes[u.node]<=0){u.work=0;pickNode(u);if(u.node<0){if(atHome)u.hide=1;else moveTo(u,home,u.py,T.speed,dt);return}}
-  const n=NODES[u.node],d=hyp(n.x-u.x,n.y-u.y);
+  if(u.node===WELL){if(S.well.full){moveTo(u,S.map.well.x,S.map.well.y,T.speed,dt);return}u.node=-1}
+  if(u.node<0||S.nodes[u.node]<=0){u.work=0;pickNode(u);if(u.node<0){if(atHome)u.hide=1;else moveTo(u,home,u.py,T.speed,dt);return}if(u.node===WELL)return}
+  const n=S.map.nodes[u.node],d=hyp(n.x-u.x,n.y-u.y);
   if(d<=n.r+10){u.working=true;u.face=Math.sign(n.x-u.x)||1;u.work+=dt;
     if(u.work>=WORK){u.work=0;u.load=Math.min(S.nodes[u.node],CARRY+(isLv2(me,'peon')?CARRY2:0));S.nodes[u.node]-=u.load;u.carry=n.k==='g'?1:2}}
   else moveTo(u,n.x,n.y+(u.id%5-2)*8,T.speed,dt);
@@ -184,6 +232,7 @@ function orderChanged(s){
 }
 function updSoldier(u,dt){
   if(u.flee){const x=lineX(u.side,-55);if(Math.abs(u.x-x)>25){moveTo(u,x,MID+(u.py-MID)*.5,TYPES.cavalry.speed,dt);return}u.flee=false}
+  if(u.root>0){u.root-=dt;return} /* la catapulte se recale après son tir */
   const T=TYPES[u.type],me=S.sides[u.side],dir=u.side?-1:1,t=findTarget(u),rg=reach(u);
   if(t){
     const d=hyp(t.x-u.x,t.y-u.y),look=()=>{u.face=Math.sign(t.x-u.x)||u.face};
@@ -194,6 +243,7 @@ function updSoldier(u,dt){
   }else if(me.stance==='attack'){
     const eb=S.sides[1-u.side].base,d=Math.abs(eb.edge-u.x);
     if(d<=rg){if(u.cd<=0)attack(u,eb)}
+    else if(S.well.full&&u.type!=='catapult'&&hyp(u.x-600,u.y-MID)<150)moveTo(u,600,MID,T.speed,dt); /* un puits plein, ça ne se refuse pas */
     else moveTo(u,eb.edge,u.py,T.speed,dt);
   }else{
     const rx=RALLY[u.side]+dir*{grunt:25,archer:-30,cavalry:-55,catapult:-75,dragon:-40}[u.type];
@@ -207,7 +257,7 @@ function updUnit(u,dt0){
   const me=S.sides[u.side],dt=dt0,x0=u.x,y0=u.y;
   u.cd-=dt;u.atk-=dt;u.hitT-=dt;u.moving=false;
   if(u.stun>0)u.stun-=dt0;else if(u.type==='peon')updPeon(u,dt);else updSoldier(u,dt);
-  if(u.moving){u.walk+=dt*TYPES[u.type].speed*(u.type==='cavalry'?.12:.25);u.still=0;if(u.x<RIVER[0]||u.x>RIVER[1])u.run+=hyp(u.x-x0,u.y-y0)}else{u.still+=dt0;u.run=0}
+  if(u.moving){u.walk+=dt*TYPES[u.type].speed*(u.type==='cavalry'?.12:.25);u.still=0;if(!inRiver(u.x,u.y))u.run+=hyp(u.x-x0,u.y-y0)}else{u.still+=dt0;u.run=0}
   u.calm+=dt0;if(u.atk>0)u.calm=0;
   if(u.hp<u.max&&u.still>REST&&u.calm>REST)u.hp=Math.min(u.max,u.hp+u.max*HEAL*dt0);
   u.vx+=((u.x-x0)/dt0-u.vx)*.2;u.vy+=((u.y-y0)/dt0-u.vy)*.2;
@@ -263,36 +313,36 @@ function aiPick(theirs,mine,smart,me){
 }
 function aiThink(i){
   const me=S.sides[i],d=S.demo?DIFF.normal:DIFF[S.diff],army=u=>!u.dead&&u.type!=='peon';
-  const mine=S.units.filter(u=>u.side===i&&army(u)),theirs=S.units.filter(u=>u.side!==i&&army(u)),peons=S.units.filter(u=>u.side===i&&u.type==='peon').length+me.queue.filter(t=>t==='peon').length;
-  const mv=val(mine)+me.queue.reduce((a,t)=>a+price(t),0),pv=val(theirs);
+  const mine=S.units.filter(u=>u.side===i&&army(u)),theirs=S.units.filter(u=>u.side!==i&&army(u)),peons=S.units.filter(u=>u.side===i&&u.type==='peon').length;
+  const mv=val(mine),pv=val(theirs);
   const threat=theirs.some(u=>Math.abs(u.x-me.base.edge)<300);
   if(S.t<=SUDDEN){
     if((mv>pv*1.3+80&&mine.length>=5)||(S.t>80&&mv>pv*1.05&&mine.length>=5))me.stance='attack';
     else if(mv<pv*.9||(threat&&mv<pv*1.4))me.stance='defend';
   }
   me.harv=me.wood>150?0:me.wood<60?1:me.harv;
-  if(!threat&&peons<Math.min(9,4+S.t/18)&&(mv>=pv*.7||peons<4)){if(me.queue.length<3)enqueue(i,'peon');return}
+  if(!threat&&peons<Math.min(9,4+S.t/18)&&(mv>=pv*.7||peons<4)){enqueue(i,'peon');return}
   if(me.def<3&&rnd()<(threat?.3:.06)*d.smart&&fortify(i))return;
   const c=countBy(mine);
   if(theirs.some(u=>u.type==='dragon')&&c.archer<4&&me.want!=='archer'){me.want='archer';me.wait=0}
   if(S.t>40&&rnd()<.1*d.smart){const t=ARMY.filter(t=>open_(me,t)&&!isLv2(me,t)&&c[t]>=3).sort((a,b)=>c[b]-c[a])[0];if(t&&levelUp(i,t))return}
-  if(me.want&&!open_(me,me.want)){if(learn(i,TOF[me.want]))return;if(++me.wait>9||threat){me.want=null;if(me.queue.length<4)enqueue(i,'grunt')}return}
+  if(me.want&&!open_(me,me.want)){if(learn(i,TOF[me.want]))return;if(++me.wait>9||threat){me.want=null;enqueue(i,'grunt')}return}
   if(!me.want){me.want=aiPick(theirs,mine,d.smart,me);me.wait=0}
-  if(me.queue.length<4&&open_(me,me.want)){if(enqueue(i,me.want))me.want=null;else if(++me.wait>5)me.want=me.wood<TYPES[me.want].wood?'grunt':null}
+  if(open_(me,me.want)){if(enqueue(i,me.want))me.want=null;else if(++me.wait>5)me.want=me.wood<TYPES[me.want].wood?'grunt':null}
 }
 
 /* ---------- update ---------- */
 function update(dt){
   S.t+=dt;S.tick++;
   for(const s of S.sides){
-    orderChanged(s);
+    orderChanged(s);harvestChanged(s);
     s.gold+=income(s)*dt;
-    if(s.queue.length){s.trainT+=dt;if(s.trainT>=TYPES[s.queue[0]].train){spawn(s.i,s.queue.shift());s.trainT=0}}else s.trainT=0;
+
     if(s.ai&&!s.bot){s.think-=dt;if(s.think<=0){s.think=(S.demo?DIFF.normal:DIFF[S.diff]).think*(s.i===0?1:1);aiThink(s.i)}}
   }
   /* ordre alterné : aucun camp ne frappe toujours en premier */
   const U=S.units,nU=U.length;if(S.tick%2)for(let k=0;k<nU;k++){if(!U[k].dead)updUnit(U[k],dt)}else for(let k=nU-1;k>=0;k--)if(!U[k].dead)updUnit(U[k],dt);
-  separate();
+  separate();updWell(dt);
   for(const p of S.proj)updProj(p,dt);
   for(const s of S.sides)updBase(s,dt);
   if(S.units.some(u=>u.dead))S.units=S.units.filter(u=>!u.dead);if(S.proj.some(p=>p.done))S.proj=S.proj.filter(p=>!p.done);
