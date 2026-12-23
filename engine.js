@@ -10,10 +10,11 @@ const TYPES={
   cavalry:{name:'Cavalier',cost:70,wood:0,train:3,hp:110,dmg:18,range:24,minRange:0,cd:.75,speed:135,sight:260,charge:50,desc:'Rapide, percute'},
   catapult:{name:'Catapulte',cost:70,wood:50,train:4,hp:110,dmg:55,range:260,minRange:112,splash:46,cd:2.7,root:1.3,speed:42,sight:290,desc:'Zone, pas au contact'},
   dragon:{name:'Dragon',cost:125,wood:60,train:6,hp:290,dmg:26,range:75,minRange:0,cd:1,speed:100,sight:240,splash:28,desc:'Vole : seuls les archers et les tours le touchent'},
-  mage:{name:'Mage',cost:70,wood:40,train:4,hp:70,dmg:0,range:150,minRange:0,cd:5,speed:58,sight:260,desc:'Ne se bat pas : ressuscite un soldat mort toutes les 5 s'},
+  mage:{name:'Mage',cost:70,wood:40,train:4,hp:70,dmg:15,range:140,minRange:0,cd:.8,raise:5,reachDead:150,speed:58,sight:260,desc:'Change un soldat mort en zombie toutes les 5 s ; niveau 2 : attaque à distance'},
+  zombie:{name:'Zombie',cost:30,wood:0,train:0,hp:85,dmg:9,range:20,minRange:0,cd:.85,speed:50,sight:190,desc:'Relevé par un mage'},
   peon:{name:'Paysan',cost:40,wood:0,train:2.5,hp:45,dmg:0,range:0,minRange:0,cd:1,speed:62,sight:85,desc:'Récolte or et bois'}
 };
-const ORDER=['peon','grunt','archer','catapult','cavalry','dragon','mage'],ARMY=ORDER.slice(1);
+const ORDER=['peon','grunt','archer','catapult','cavalry','dragon','mage'],ARMY=ORDER.slice(1),KIND=[...ORDER,'zombie'],MELEE={grunt:1,cavalry:1,zombie:1}; /* KIND : tout ce qui peut exister sur le terrain */
 /* technologies : au départ, seulement paysans et grunts */
 const TECH={tir:{name:'Archers et catapultes',g:100,w:50,units:['archer','catapult']},cav:{name:'Cavaliers',g:100,w:40,units:['cavalry']},drake:{name:'Dragons',g:150,w:110,units:['dragon']},necro:{name:'Mages',g:80,w:50,units:['mage']}};
 const TKEYS=Object.keys(TECH),TOF={};for(const k of TKEYS)for(const u of TECH[k].units)TOF[u]=k;
@@ -21,11 +22,11 @@ const TKEYS=Object.keys(TECH),TOF={};for(const k of TKEYS)for(const u of TECH[k]
 const LV2={hp:1.4,range:1.3,dmg:1.3,rate:1.2}, /* grunt : vie ; archer : portée ; cavalier : dégâts et charge ; catapulte : cadence */
   LVCOST={peon:[160,90],grunt:[80,40],archer:[80,60],catapult:[100,80],cavalry:[90,50],dragon:[150,120],mage:[110,90]},CARRY2=5; /* paysan : 10 par voyage, puis 15 ; dragon : souffle de zone */
 const FEAR=115,CLEAR=170,HIDE=2; /* paysans : distance qui fait peur, distance jugée sûre, temps minimum à l'abri (s) */
-/* mage : un mort reste au sol CORPSE s ; il se relève avec une partie de sa vie, et une seule fois ; niveau 2 : deux morts d'un coup */
-const CORPSE=14,RAISE_HP=.7,CAST=.9;
+/* mage : un mort reste au sol CORPSE s ; un zombie se lève à sa place, et ne laisse pas de cadavre ; niveau 2 : le mage se bat aussi */
+const CORPSE=14,CAST=.9;
 const REST=2.5,HEAL=.03; /* soin : après 2,5 s immobile et hors combat, 3 % de vie par seconde */
 const MOAT=46,MOAT_DMG=6,MOAT_CD=.5; /* douves (château niveau 2) : distance au mur, dégâts, intervalle */
-const BASEMULT={grunt:1,archer:.35,cavalry:.6,catapult:1.3,dragon:.6,mage:0,tower:0}; /* contre la pierre des châteaux */
+const BASEMULT={grunt:1,archer:.35,cavalry:.6,catapult:1.3,dragon:.6,mage:.35,zombie:1,tower:0}; /* contre la pierre des châteaux */
 const SHIELD=.1,SHIELD_ROCK=.3,DODGE=.5,LEAD=.1; /* bouclier levé : 10 % des dégâts de flèche, 30 % des boulets ; cavalier au galop : 50 % des flèches ratent */
 /* défense du château : les tours couvrent la ligne de défense, tuent un grunt en 3 tirs, et portent un peu moins loin que les catapultes (260).
    cd = temps entre deux salves, raccourci par chaque paysan réfugié à l'intérieur (GARRISON). */
@@ -105,7 +106,7 @@ function enqueue(i,t){const s=S.sides[i],T=TYPES[t];if(!open_(s,t)||!canPay(s,T.
 function fortify(i){const s=S.sides[i],D=DEF[s.def+1];if(!D||!canPay(s,D.g,D.w))return false;s.gold-=D.g;s.wood-=D.w;s.def++;s.base.max+=DEF_HP;s.base.hp+=DEF_HP;return true}
 function spawn(i,t){
   const T=TYPES[t],d=i?-1:1,P=t==='peon',hp=T.hp*hpMul(i,t);
-  S.units.push({id:++S.uid,side:i,type:t,x:EDGE[i]+d*12,y:MID+(rnd()-.5)*90,py:MID+(rnd()-.5)*(P?120:230),hp,max:hp,moat:0,cd:rnd()*.4,atk:0,walk:rnd()*6,face:d,dead:false,hitT:0,
+  S.units.push({id:++S.uid,side:i,type:t,x:EDGE[i]+d*12,y:MID+(rnd()-.5)*90,py:MID+(rnd()-.5)*(P?120:230),hp,max:hp,moat:0,rc:0,cd:rnd()*.4,atk:0,walk:rnd()*6,face:d,dead:false,hitT:0,
     root:0,cast:0,raised:false,flee:false,still:0,calm:9,hide:0,scared:false,run:0,stun:0,vx:0,vy:0,shield:false,carry:0,load:0,job:null,node:-1,work:0,working:false});
   if(!P)S.sides[i].trained++;return S.units[S.units.length-1];
 }
@@ -115,13 +116,13 @@ function damage(src,side,tgt,amount){
   if(tgt.isBase){tgt.hp=Math.max(0,tgt.hp-amount*BASEMULT[src]);tgt.hitT=.15;return}
   if(tgt.dead||tgt.type==='peon')return; /* les paysans ne meurent pas, ils fuient */
   tgt.calm=0;
-  if(tgt.shield&&(src==='archer'||src==='tower'||src==='catapult')){amount*=src==='catapult'?SHIELD_ROCK:SHIELD;emit(['s','tink'])}
+  if(tgt.shield&&(src==='archer'||src==='mage'||src==='tower'||src==='catapult')){amount*=src==='catapult'?SHIELD_ROCK:SHIELD;emit(['s','tink'])}
   else if(amount>=25)text(tgt.x,tgt.y-34,'-'+Math.round(amount),'#ffd34d',amount>=45?16:13);
   tgt.hp-=amount;tgt.hitT=.12;
   if(tgt.hp<=0){tgt.dead=true;if(side!==tgt.side)S.sides[side].kills++;
-    const last=tgt.raised||tgt.type==='mage'; /* celui-là ne se relèvera pas */
+    const last=tgt.type==='zombie'||tgt.type==='mage'||tgt.type==='catapult'; /* rien à relever */
     if(!last)S.corpses.push({side:tgt.side,type:tgt.type,x:tgt.x,y:tgt.y,face:tgt.face,t:CORPSE});
-    emit(['d',Math.round(tgt.x),Math.round(tgt.y),tgt.side,tgt.face,ORDER.indexOf(tgt.type),last?1:0]);
+    emit(['d',Math.round(tgt.x),Math.round(tgt.y),tgt.side,tgt.face,KIND.indexOf(tgt.type),last?1:0]);
   }
 }
 function text(x,y,s,col,sz){emit(['t',Math.round(x),Math.round(y),s,col,sz])}
@@ -137,12 +138,12 @@ function attack(u,t){
     const d=hyp(t.x-u.x,t.y-u.y)||1;u.run=0;t.stun=.35;t.x=clamp(t.x+(t.x-u.x)/d*22,EDGE[0]+2,EDGE[1]-2);t.y=clamp(t.y+(t.y-u.y)/d*22,LT,LB);
     emit(['c',Math.round(t.x),Math.round(t.y),26]);damage('cavalry',u.side,t,T.charge*pw);
     for(const e of S.units)if(e.side!==u.side&&!e.dead&&e!==t&&e.type!=='dragon'&&e.type!=='peon'&&hyp(e.x-t.x,e.y-t.y)<30){damage('cavalry',u.side,e,T.charge*pw*.2)}
-  }else if(u.type==='grunt'||u.type==='cavalry'){damage(u.type,u.side,t,T.dmg*pw);emit(['s','hit'])}
+  }else if(MELEE[u.type]){damage(u.type,u.side,t,T.dmg*pw);emit(['s','hit'])}
   else if(u.type==='dragon'){const zone=isLv2(S.sides[u.side],'dragon')?T.splash:0; /* niveau 2 : le souffle embrase toute une zone */
     emit(['f',Math.round(u.x+u.face*20),Math.round(u.y-FLY-7),Math.round(p.x),Math.round(p.y-4),zone]);damage('dragon',u.side,t,T.dmg*pw);
     if(zone)for(const e of S.units)if(e.side!==u.side&&!e.dead&&e!==t&&e.type!=='dragon'&&hyp(e.x-p.x,e.y-p.y)<zone)damage('dragon',u.side,e,T.dmg*pw*.7)}
-  else if(u.type==='archer'){const close=S.units.some(e=>e.side!==u.side&&!e.dead&&(e.type==='grunt'||e.type==='cavalry')&&hyp(e.x-u.x,e.y-u.y)<CLOSE); /* gêné au corps à corps */
-    S.proj.push({k:'arrow',src:'archer',side:u.side,x:u.x+u.face*10,y:u.y-12,t,close,dmg:T.dmg*pw*(close?CLOSE_DMG:1),sp:460,id:++S.uid});emit(['s','bow'])}
+  else if(u.type==='archer'||u.type==='mage'){const close=S.units.some(e=>e.side!==u.side&&!e.dead&&MELEE[e.type]&&hyp(e.x-u.x,e.y-u.y)<CLOSE); /* gêné au corps à corps */
+    S.proj.push({k:'arrow',src:u.type,side:u.side,x:u.x+u.face*10,y:u.y-(u.type==='mage'?26:12),t,close,dmg:T.dmg*pw*(close?CLOSE_DMG:1),sp:u.type==='mage'?330:460,id:++S.uid});emit(['s',u.type==='mage'?'bolt':'bow'])}
   else{ /* la catapulte vise là où la cible sera, à peu près */
     u.root=T.root;const e=9,d0=hyp(p.x-u.x,p.y-u.y),dur=Math.max(.75,d0/210); /* boulet lent : précis sur une cible immobile, facile à éviter en courant */
     const tx=t.isBase?p.x+(u.side?-T.splash+12:T.splash-12):p.x+t.vx*dur*LEAD+(rnd()-.5)*2*e,ty=p.y+(t.isBase?0:t.vy*dur*LEAD)+(rnd()-.5)*2*e;
@@ -154,10 +155,10 @@ const arrowSees=(u,e)=>u.type==='dragon'||e.type==='dragon'; /* un dragon voit e
 function findTarget(u){
   const T=TYPES[u.type],def=S.sides[u.side].stance==='defend';let best=null,bs=1e9;
   const wall=def&&u.type==='grunt',far=Math.max(T.sight,reach(u)+45); /* en défense les grunts tiennent la ligne derrière leur bouclier, et n'interceptent que ce qui vient au contact */
-  const arch=u.type==='archer',cat=T.minRange>0,lo=def?(u.side===0?-1e9:RALLY[1]-ZONE):-1e9,hi=def?(u.side===0?RALLY[0]+ZONE:1e9):1e9,us=S.units;
+  const arch=u.type==='archer'||u.type==='mage',cat=T.minRange>0,lo=def?(u.side===0?-1e9:RALLY[1]-ZONE):-1e9,hi=def?(u.side===0?RALLY[0]+ZONE:1e9):1e9,us=S.units;
   for(let k=0;k<us.length;k++){const e=us[k];
-    if(e.side===u.side||e.dead||e.type==='peon'||e.type==='dragon'&&!arch||e.x>=hi||e.x<=lo)continue; /* seuls les archers touchent un dragon ; en défense on ne quitte pas sa zone */
-    const mx=wall?(e.type==='grunt'||e.type==='cavalry'?200:70):far,dx=e.x-u.x,dy=e.y-u.y;if(dx>mx||dx<-mx)continue;
+    if(e.side===u.side||e.dead||e.type==='peon'||e.type==='dragon'&&!arch||e.x>=hi||e.x<=lo)continue; /* seuls les archers et les mages touchent un dragon ; en défense on ne quitte pas sa zone */
+    const mx=wall?(MELEE[e.type]?200:70):far,dx=e.x-u.x,dy=e.y-u.y;if(dx>mx||dx<-mx)continue;
     const d2=dx*dx+dy*dy;if(d2>mx*mx)continue;const d=Math.sqrt(d2);
     if(d>55&&!arrowSees(u,e)&&bushBetween(u,e))continue;
     let s=d;
@@ -236,21 +237,22 @@ function orderChanged(s){
   if(s.stance===s.was)return;const back=s.was==='attack'&&s.stance==='defend';s.was=s.stance;
   for(const u of S.units)if(u.side===s.i&&u.type==='cavalry')u.flee=back&&(s.i?RALLY[1]-u.x:u.x-RALLY[0])>FALLBACK;
 }
-/* mage : suit l'armée en retrait, et relève les morts de son camp */
+/* mage : suit l'armée en retrait, et change les morts de son camp en zombies ; au niveau 2, il tire entre deux sorts */
 function updMage(u,dt){
-  const T=TYPES.mage,me=S.sides[u.side],dir=u.side?-1:1,C=S.corpses,worth=c=>price(c.type);
-  if(u.cast>0){u.cast-=dt;u.atk=.35;if(u.cast>0)return;
-    const near=C.filter(c=>c.side===u.side&&hyp(c.x-u.x,c.y-u.y)<T.range+15).sort((a,b)=>worth(b)-worth(a)).slice(0,isLv2(me,'mage')?2:1);
-    if(!near.length){u.cd=1;return}
-    for(const c of near){if(pop(u.side)>=MAXPOP)break;C.splice(C.indexOf(c),1);const r=spawn(u.side,c.type);me.trained--;r.x=c.x;r.y=c.y;r.face=c.face;r.hp=r.max*RAISE_HP;r.raised=true;r.stun=.5;
+  const T=TYPES.mage,me=S.sides[u.side],dir=u.side?-1:1,C=S.corpses,war=isLv2(me,'mage');
+  u.rc-=dt;if(u.cast>0){u.cast-=dt;u.atk=.35;if(u.cast>0)return;
+    const near=C.filter(c=>c.side===u.side&&hyp(c.x-u.x,c.y-u.y)<T.reachDead+15).sort((a,b)=>a.t-b.t).slice(0,1); /* le plus ancien d'abord : il va disparaître */
+    if(!near.length){u.rc=1;return}
+    for(const c of near){if(pop(u.side)>=MAXPOP)break;C.splice(C.indexOf(c),1);const r=spawn(u.side,'zombie');me.trained--;r.x=c.x;r.y=c.y;r.face=c.face;r.raised=true;r.stun=.5;
       emit(['z',Math.round(c.x),Math.round(c.y),u.side,Math.round(u.x),Math.round(u.y)])}
-    u.cd=T.cd;return}
+    u.rc=T.raise;return}
   let foe=1e9,fx=0,fy=0,best=null,bs=0,lead=null;
   for(const e of S.units){if(e.dead||e.type==='peon')continue;if(e.side!==u.side){const d=hyp(e.x-u.x,e.y-u.y);if(d<foe){foe=d;fx=e.x;fy=e.y}}else if(e.type!=='mage'&&e.type!=='dragon'&&!e.flee&&(!lead||(e.x-lead.x)*dir>0))lead=e}
-  if(foe<75){moveTo(u,u.x-dir*30,u.y+(u.y<fy?-9:9),T.speed,dt);return} /* il fuit le contact */
-  if(u.cd<=1.5&&pop(u.side)<MAXPOP){for(const c of C){if(c.side!==u.side)continue;const d=hyp(c.x-u.x,c.y-u.y);if(d>T.sight)continue;const v=worth(c)/(60+d);if(v>bs){bs=v;best=c}}
-    if(best){if(hyp(best.x-u.x,best.y-u.y)<T.range){u.face=Math.sign(best.x-u.x)||dir;if(u.cd<=0)u.cast=CAST;return}
-      if(foe>150){moveTo(u,best.x,best.y,T.speed,dt);return}}}
+  if(foe<75&&!(war&&u.cd<=.1)){moveTo(u,u.x-dir*30,u.y+(u.y<fy?-9:9),T.speed,dt);return} /* il fuit le contact */
+  if(u.rc<=1.5&&pop(u.side)<MAXPOP){for(const c of C){if(c.side!==u.side)continue;const d=hyp(c.x-u.x,c.y-u.y);if(d>T.sight)continue;const v=1/(60+d);if(v>bs){bs=v;best=c}}
+    if(best){if(hyp(best.x-u.x,best.y-u.y)<T.reachDead){if(u.rc<=0){u.face=Math.sign(best.x-u.x)||dir;u.cast=CAST;return}}
+      else if(foe>150){moveTo(u,best.x,best.y,T.speed,dt);return}}}
+  if(war){updSoldier(u,dt);return}
   const atk=me.stance==='attack'&&lead,rx=atk?Math.min(Math.max(lead.x-dir*85,EDGE[0]+20),EDGE[1]-20):RALLY[u.side]-dir*62,ry=MID+(u.py-MID)*.45;
   if(Math.abs(rx-u.x)>14||Math.abs(ry-u.y)>18)moveTo(u,rx,ry,T.speed,dt);else u.face=dir;
 }
@@ -261,7 +263,7 @@ function updSoldier(u,dt){
   if(t){
     const d=hyp(t.x-u.x,t.y-u.y),look=()=>{u.face=Math.sign(t.x-u.x)||u.face};
     if(T.minRange&&d<T.minRange){moveTo(u,u.x-dir*30,u.y+(u.y<t.y?-10:10),T.speed*.6,dt);look()} /* trop près : la catapulte ne peut que reculer */
-    else if(u.type==='archer'&&d<85&&u.cd>.1&&t.type==='grunt'){moveTo(u,u.x-dir*30,u.y+(u.y<t.y?-8:8),T.speed*.65,dt);look()}
+    else if((u.type==='archer'||u.type==='mage')&&d<85&&u.cd>.1&&(t.type==='grunt'||t.type==='zombie')){moveTo(u,u.x-dir*30,u.y+(u.y<t.y?-8:8),T.speed*.65,dt);look()}
     else if(d<=rg){if(u.cd<=0||u.type==='cavalry'&&u.run>100)attack(u,t);else look()}
     else moveTo(u,t.x,t.y,T.speed,dt);
   }else if(me.stance==='attack'){
@@ -270,7 +272,7 @@ function updSoldier(u,dt){
     else if(S.well.full&&u.type!=='catapult'&&hyp(u.x-600,u.y-MID)<150)moveTo(u,600,MID,T.speed,dt); /* un puits plein, ça ne se refuse pas */
     else moveTo(u,eb.edge,u.py,T.speed,dt);
   }else{
-    const rx=RALLY[u.side]+dir*{grunt:25,archer:-30,cavalry:-55,catapult:-75,dragon:-40}[u.type];
+    const rx=RALLY[u.side]+dir*{grunt:25,archer:-30,cavalry:-55,catapult:-75,dragon:-40,mage:-62,zombie:40}[u.type];
     const ry=MID+(u.py-MID)*.5; /* ligne serrée : solide au contact, mais belle cible pour une catapulte */
     const n=S.units.reduce((q,o)=>q+(o.side===u.side&&o.type===u.type),0),tol=6+n*1.8+(u.still>0?14:0); /* une fois en place, on ne bouge plus pour un coup d'épaule */
     if(Math.abs(rx-u.x)>tol||Math.abs(ry-u.y)>tol)moveTo(u,rx,ry,T.speed,dt);
@@ -288,7 +290,7 @@ function updUnit(u,dt0){
   u.shield=u.type==='grunt'&&me.stance==='defend'&&u.still>.2&&u.atk<=0&&u.stun<=0;
   u.y=clamp(u.y,LT,LB);u.x=clamp(u.x,EDGE[0]+2,EDGE[1]-2);
   const foe=S.sides[1-u.side];u.moat-=dt0;
-  if(foe.def>=2&&u.moat<=0&&(u.type==='grunt'||u.type==='cavalry')&&Math.abs(u.x-foe.base.edge)<MOAT){u.moat=MOAT_CD;emit(['m',Math.round(u.x),Math.round(u.y)]);damage('moat',foe.i,u,MOAT_DMG)}
+  if(foe.def>=2&&u.moat<=0&&MELEE[u.type]&&Math.abs(u.x-foe.base.edge)<MOAT){u.moat=MOAT_CD;emit(['m',Math.round(u.x),Math.round(u.y)]);damage('moat',foe.i,u,MOAT_DMG)}
 }
 function separate(){
   const U=S.units,n=U.length;
@@ -326,7 +328,7 @@ function updBase(s,dt){
 /* ---------- AI ---------- */
 const price=t=>TYPES[t].cost+TYPES[t].wood;
 function val(list){return list.reduce((a,u)=>a+price(u.type)*(u.hp/u.max),0)}
-function countBy(list){const c={grunt:0,archer:0,cavalry:0,catapult:0,dragon:0,mage:0,peon:0};for(const u of list)c[u.type]++;return c}
+function countBy(list){const c={grunt:0,archer:0,cavalry:0,catapult:0,dragon:0,mage:0,zombie:0,peon:0};for(const u of list)c[u.type]++;return c}
 const GOOD={grunt:{catapult:.8,cavalry:1.1,dragon:-1},archer:{grunt:.8,cavalry:.1,catapult:-.6,dragon:2.5},cavalry:{catapult:1,archer:.6,grunt:-.4,dragon:-1},catapult:{archer:.9,grunt:.5,cavalry:-.7,dragon:-1},dragon:{grunt:.5,catapult:.8,cavalry:.6,archer:-.9}};
 function aiPick(theirs,mine,smart,me){
   const A=ARMY.filter(t=>open_(me,t)||S.t>25&&rnd()<.35);

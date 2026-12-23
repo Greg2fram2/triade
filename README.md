@@ -10,11 +10,11 @@ Aucun bonus de dégâts entre unités, les contres viennent du comportement :
 - **Archer** : tire de loin et recule devant les grunts, gêné au contact : dégâts divisés par deux, et il rate un cavalier sur deux même arrêté.
 - **Cavalier** : esquive la moitié des flèches au galop, percute et sonne sa cible. Une fois arrêté, il est vulnérable. En passant en défense, les cavaliers avancés décrochent aussitôt.
 - **Catapulte** : dégâts de zone, boulet lent et précis sur les cibles immobiles, qui blesse aussi ses propres troupes. Sa portée dépasse un peu celle des tours. Ne tire ni au contact ni dans une mêlée, rate souvent ce qui bouge, et reste figée un instant après chaque tir.
-- **Dragon** : vole, crache du feu (au niveau 2, touche aussi les voisins de la cible). Seuls les archers et les tours du château peuvent le toucher.
-- **Mage** : ne se bat pas et reste en retrait. Toutes les 5 s, il relève un soldat mort de son camp, avec 70 % de sa vie. Un même soldat ne revient qu'une fois, et les corps restent 14 s au sol.
+- **Dragon** : vole, crache du feu (au niveau 2, touche aussi les voisins de la cible). Seuls les archers, les mages de niveau 2 et les tours du château peuvent le toucher.
+- **Mage** : reste en retrait. Toutes les 5 s, il change un soldat mort de son camp en zombie : plus fragile, moins fort et plus lent qu'un grunt. Un zombie ne laisse pas de cadavre. Au niveau 2, le mage se bat aussi : il tire à distance, dragons compris. Les corps restent 14 s au sol, les catapultes ne se relèvent pas.
 - **Paysan** : rapporte l'or et le bois. Il ne meurt pas : il court se cacher au château quand un ennemi approche et ressort quand la voie est libre. Les gisements s'épuisent, il faut aller de plus en plus loin. Il respecte toujours la consigne (or, mixte, bois) et ne change de ressource que si elle est épuisée de son côté.
 
-Au départ, seulement paysans et grunts. Quatre technologies à acheter : archers + catapultes, cavaliers, dragons, mages. Niveau 2 : paysan 15 par voyage au lieu de 10, grunt +40 % de vie, archer +30 % de portée, cavalier +30 % de dégâts, catapulte 20 % plus rapide, dragon souffle de zone, mage deux morts à la fois. À partir du niveau 2, le château a des douves qui blessent grunts et cavaliers au pied des murs.
+Au départ, seulement paysans et grunts. Quatre technologies à acheter : archers + catapultes, cavaliers, dragons, mages. Niveau 2 : paysan 15 par voyage au lieu de 10, grunt +40 % de vie, archer +30 % de portée, cavalier +30 % de dégâts, catapulte 20 % plus rapide, dragon souffle de zone, mage qui se met à tirer à distance (dégâts de l'archer, portée un peu plus courte). À partir du niveau 2, le château a des douves qui blessent grunts et cavaliers au pied des murs.
 
 **Garnison** : chaque paysan réfugié au château accélère les tirs des tours de 12 %.
 
@@ -32,4 +32,4 @@ Le bot Expert joue avec les mêmes règles et le même or que toi, et ne voit qu
 
 Technique : page statique (`index.html`), moteur sans affichage (`engine.js`). L'hôte simule la partie, l'invité reçoit l'état 20 fois par seconde en WebRTC (PeerJS, copie locale dans `peerjs.min.js`). Les réglages sont en haut de `engine.js` (`TYPES`, `TECH`, `LVCOST`, `WELL_GOLD`, `DEF`, `SUDDEN`...). Si le format des messages change, augmenter `VERSION`. À chaque publication, changer aussi le `?v=` des scripts.
 
-Style graphique : « Illustré » (images dans `skins/`, affichage dans `skins.js`) ou « Épuré » (tout en formes vectorielles). Le choix est local à chaque joueur.
+Style graphique : « Illustré » (images dans `skins/`, affichage dans `skins.js`) ou « Épuré » (tout en formes vectorielles). Le choix est local à chaque joueur. Trois camps au choix (humains, orcs, morts-vivants), purement visuels ; l'adversaire voit le tien.
