@@ -646,8 +646,10 @@ function render(){
     if(u.stun>0){ctx.fillStyle='#ffe27a';for(let i=0;i<3;i++){const a=S.t*8+i*2.1;ctx.beginPath();ctx.arc(u.x+Math.cos(a)*9,u.y-31+Math.sin(a)*3,1.8,0,7);ctx.fill()}}
     drawHurt(u);
     if(u.hp<u.max&&u.still>REST&&u.calm>REST){const gy=u.y-(u.type==='dragon'?82:u.type==='cavalry'?52:42)-Math.sin(S.t*4+u.id)*2;ctx.fillStyle='#7be07b';ctx.fillRect(u.x-1.2,gy-4,2.4,8);ctx.fillRect(u.x-4,gy-1.2,8,2.4)}
-    if(u.hp<u.max){const w=20,r=u.hp/u.max,y=u.y-(K?u.type==='dragon'?84:u.type==='cavalry'?56:u.type==='mage'?50:u.type==='catapult'?48:42:u.type==='dragon'?73:u.type==='cavalry'?43:33);ctx.fillStyle='#000';ctx.fillRect(u.x-w/2-1,y,w+2,4);ctx.fillStyle=r>.5?'#6cd16c':r>.25?'#e8c13a':'#e54b3c';ctx.fillRect(u.x-w/2,y+1,w*r,2)}
   }
+  for(const u of S.units){const h=HURT.get(u.id);if(u.hide>0||!h)continue;
+    {const r=u.hp/u.max,A=(h.bar||0)+((r<.6?1:0)-(h.bar||0))*.12;h.bar=A; /* barre de vie : seulement chez les blessés, fine et mate */
+      if(A>.03){const w=u.type==='dragon'||u.type==='cavalry'||u.type==='catapult'?18:13,x=u.x-w/2,y=u.y-(K?u.type==='dragon'?84:u.type==='cavalry'?56:u.type==='mage'?50:u.type==='catapult'?48:42:u.type==='dragon'?73:u.type==='cavalry'?43:33)+2;ctx.globalAlpha=A*.62;ctx.fillStyle='#1b130b';ctx.fillRect(x-.5,y-.5,w+1,2.8);ctx.globalAlpha=A;ctx.fillStyle=r>.3?'#d3b472':'#bf5a45';ctx.fillRect(x,y,w*r,1.8);ctx.globalAlpha=1}}}
   for(const i of[0,1]){const n=garrison(i);if(!n)continue; /* garnison : paysans réfugiés et cadence des tours */
     const x=i?W-76:76,y=MID+122,a=n+'',b='tirs +'+Math.round((fireRate(n)-1)*100)+' %',pu=.5+.5*Math.sin(S.t*5);
     ctx.fillStyle='rgba(20,13,7,.88)';ctx.strokeStyle='rgba(255,211,77,'+(.55+.45*pu)+')';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x-62,y-17,124,34,9);ctx.fill();ctx.stroke();
