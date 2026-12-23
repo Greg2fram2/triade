@@ -31,3 +31,5 @@ Une unité immobile et hors combat regagne 3 % de sa vie par seconde.
 Le bot Expert joue avec les mêmes règles et le même or que toi, et ne voit que ce qui est visible à l'écran : il estime ton or, tes technologies et tes achats. Pour chaque option, il simule 34 secondes de la suite contre plusieurs réactions possibles, sur plusieurs coeurs du processeur (`bot.js`, `worker.js`).
 
 Technique : page statique (`index.html`), moteur sans affichage (`engine.js`). L'hôte simule la partie, l'invité reçoit l'état 20 fois par seconde en WebRTC (PeerJS, copie locale dans `peerjs.min.js`). Les réglages sont en haut de `engine.js` (`TYPES`, `TECH`, `LVCOST`, `WELL_GOLD`, `DEF`, `SUDDEN`...). Si le format des messages change, augmenter `VERSION`. À chaque publication, changer aussi le `?v=` des scripts.
+
+Styles graphiques (test) : `skins.js` et le dossier `skins/`. Trois styles à base d'images (figurines, RTS 90, pixel art), au choix sous le panneau ou dans le menu, ou avec `?da=fig`, `?da=rts`, `?da=pix`. Le choix est local à chaque joueur.
