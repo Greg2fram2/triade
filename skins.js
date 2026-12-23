@@ -12,10 +12,11 @@ function skinRed(img,wat){ /* wat : garder l'eau des douves */
     d[i]=Math.min(255,b*.98+4);d[i+1]=mn+(Math.min(v,mn+k*.62)-mn)*.36;d[i+2]=mn+(r-mn)*.3}
   g.putImageData(D,0,0);return c;
 }
-/* une planche, aux couleurs d'un côté (0 bleu, 1 rouge). La dernière image d'une mort est aussi gardée éteinte : on ne confond pas un corps avec un vivant */
+/* une planche, aux couleurs d'un côté (0 bleu, 1 rouge). Les images de mort sont gardées en gris : on ne confond pas un corps avec un vivant */
 const skinUrl=(f,p)=>'skins/'+f+'-'+p+'.webp?v=4';
 function skinSheet(f,p,side){const k=f+p+side,m=SKINS.data[f][p];return SKINS.cache[k]||(SKINS.cache[k]=new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const img=side&&p!=='decor'?skinRed(i,p==='castle'):i,q={img,m};
-  if(m.length===18){const[x,y,w,h]=m[17],c=q.dead=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(img,x,y,w,h,0,0,w,h);g.globalCompositeOperation='source-atop';g.fillStyle='rgba(52,42,30,.52)';g.fillRect(0,0,w,h)}ok(q)};
+  if(m.length===18){let w=0,h=0;const at=[];for(let i=12;i<18;i++){at[i]=w;w+=m[i][2];h=Math.max(h,m[i][3])}const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});for(let i=12;i<18;i++)g.drawImage(img,m[i][0],m[i][1],m[i][2],m[i][3],at[i],0,m[i][2],m[i][3]);
+    const I=g.getImageData(0,0,w,h),d=I.data;for(let i=0;i<d.length;i+=4)if(d[i+3]){const l=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)*.72+22;d[i]=l*1.01;d[i+1]=l;d[i+2]=l*.98}g.putImageData(I,0,0);q.dead=c;q.at=at}ok(q)};
   i.onerror=()=>{delete SKINS.cache[k];no(new Error('image '+k))};i.src=skinUrl(f,p)}))}
 /* charge l'armée d'un côté, puis la met en place d'un coup */
 async function skinArmy(K,side,f){
@@ -35,12 +36,12 @@ const skinGet=(K,side,p)=>p==='decor'?K.decor:K.side[side][p];
 function skinPut(c,K,side,p,n,x,y,flip,z=1,rot=0,sy=1,dead=false){
   if(p[0]==='c'&&p[2]==='t')flip=!flip; /* les catapultes regardent à gauche sur leur planche */
   const q=skinGet(K,side,p),f=q.m[n],k=z/K.s;c.save();c.translate(x,y);if(flip)c.scale(-1,1);if(rot)c.transform(1,0,-rot,1,0,0);if(sy!==1)c.scale(1,sy);
-  if(dead)c.drawImage(q.dead,-f[4]*k,-f[5]*k,f[2]*k,f[3]*k);else c.drawImage(q.img,f[0],f[1],f[2],f[3],-f[4]*k,-f[5]*k,f[2]*k,f[3]*k);c.restore();
+  if(dead)c.drawImage(q.dead,q.at[n],0,f[2],f[3],-f[4]*k,-f[5]*k,f[2]*k,f[3]*k);else c.drawImage(q.img,f[0],f[1],f[2],f[3],-f[4]*k,-f[5]*k,f[2]*k,f[3]*k);c.restore();
 }
 /* contact avec le sol : une tache sombre et douce au pied de chaque chose */
 const mkCv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const softDot=(rgb,mid=.55)=>{const c=mkCv(64,64),g=c.getContext('2d'),r=g.createRadialGradient(32,32,2,32,32,32);r.addColorStop(0,'rgba('+rgb+',1)');r.addColorStop(mid,'rgba('+rgb+',.62)');r.addColorStop(1,'rgba('+rgb+',0)');g.fillStyle=r;g.fillRect(0,0,64,64);return c};
-const AO=softDot('22,16,8'),GLOW=[softDot('58,128,255',.6),softDot('255,66,46',.6)],GOLDDOT=softDot('255,205,90',.6);
+const AO=softDot('22,16,8');
 function skinShade(c,x,y,rx,ry=rx*.34,a=.3){const o=c.globalAlpha;c.globalAlpha=o*Math.min(1,a*1.9);c.drawImage(AO,x-rx*1.25,y-ry*1.35,rx*2.5,ry*2.7);c.globalAlpha=o}
 /* ombre projetée : la silhouette couchée au sol vers la droite. Tout va dans un calque à part, posé d'un coup : deux ombres qui se croisent ne s'additionnent pas */
 function skinCast(c,K,side,p,n,x,y,flip,z=1,len=1){if(p[0]==='c'&&p[2]==='t')flip=!flip;const q=skinGet(K,side,p),f=q.m[n],k=z/K.s;c.save();c.transform(1,0,-.66*len,.27*len,x,y);if(flip)c.scale(-1,1);c.drawImage(q.img,f[0],f[1],f[2],f[3],-f[4]*k,-f[5]*k,f[2]*k,f[3]*k);c.restore()}
@@ -56,7 +57,7 @@ function skinShadows(c,K,big){skinPoses();
   if(M.well)skinCast(g,K,0,'decor',DEC.well,M.well.x,M.well.y+19,false,.95,.8);skinInk(g,SHS.width,SHS.height)}
   g=shx;g.clearRect(0,0,W,H);
   for(const u of S.units){if(u.hide>0)continue;const p=skinOf(K,u.side,u.type),d=u.type==='dragon',l2=p.slice(-1)==='2';skinCast(g,K,u.side,p,skinFrame(u.type,u),u.x+(POSE.get(u.id)||{o:0}).o*u.face+(d?26:0),u.y+(d?10:7),u.face<0,(d?.8:l2?1.07:1)*big,d?.8:1)}
-  skinInk(g,SHC.width,SHC.height);g.drawImage(SHS,0,0,W,H);c.globalAlpha=.44;c.drawImage(SHC,0,0,W,H);c.globalAlpha=1;
+  skinInk(g,SHC.width,SHC.height);g.drawImage(SHS,0,0,W,H);c.globalAlpha=.34;c.drawImage(SHC,0,0,W,H);c.globalAlpha=1;
 }
 /* image d'animation : 0-5 marche, 6-11 attaque, 12-17 mort */
 function skinFrame(t,u){
@@ -88,16 +89,14 @@ function skinUnit(c,K,u,z){
   let x=u.x+(P?P.o:0)*u.face,y=u.y+8;const big=t==='catapult'||t==='cavalry',R=big?21:t==='dragon'?22:t==='peon'?8:12;
   /* le poids du corps bascule autour des pieds : recul quand il est touché, élan quand il frappe, respiration à l'arrêt */
   const lean=!stand?0:(u.hitT>0&&!u.shield?-.09:0)+(melee&&u.atk>.08?.05:0),br=stand&&!(u.atk>0)&&(!P||P.v<8)?1+.014*Math.sin(S.t*3.2+u.id*1.9):1;
-  if(t==='dragon'){const b=Math.sin(S.t*9+u.id*2.3)*3;y=u.y-FLY-4-b;x-=u.face*8}else skinShade(c,x,y-1,R*.8,R*.27,.4);
+  if(t==='dragon'){const b=Math.sin(S.t*9+u.id*2.3)*3;y=u.y-FLY-4-b;x-=u.face*8}else skinShade(c,x,y-1,R*.85,R*.27,.2);
   /* socle de couleur : on sait tout de suite à qui est l'unité */
-if(t!=='peon'||l2){c.globalAlpha=t==='peon'?.35:.46;c.drawImage(t==='peon'?GOLDDOT:GLOW[sd],(t==='dragon'?u.x:x)-R*1.25,u.y+7-R*.46,R*2.5,R*.92);c.globalAlpha=1}
   const run=t==='cavalry'&&u.run>90;if((run||t==='grunt'&&u.atk>.3)&&Math.random()<(run?.5:.6))S.fx.push({k:'du',x:x-u.face*(run?14:-12),y:y-1,vx:-u.face*(run?22:-10),life:.45,max:.45,r:3+Math.random()*3});
   skinPut(c,K,sd,p,f,x,y,fl,z,lean-(t==='cavalry'&&run?.03:0),br);
-  if(u.hitT>0){c.globalCompositeOperation='lighter';c.globalAlpha=.3;skinPut(c,K,sd,p,f,x,y,fl,z,lean,br);c.globalAlpha=1;c.globalCompositeOperation='source-over'}
   if(t==='peon'&&u.carry===2)for(const[a,b,k]of[[-10,-22,0],[-9,-18,1],[-11,-26,2]]){c.lineCap='round';c.strokeStyle='#3c2412';c.lineWidth=5.4;c.beginPath();c.moveTo(x-9,y+b);c.lineTo(x+9,y+b+1);c.stroke();c.strokeStyle=k===2?'#b47a42':'#96602f';c.lineWidth=3.6;c.stroke()}
   if(u.shield){const sx=x+u.face*15,g=.6+.2*Math.sin(S.t*5+u.id);c.strokeStyle='rgba(255,240,200,'+g*.6+')';c.lineWidth=1.8;c.beginPath();c.ellipse(sx-u.face*8,y-17,13,20,0,u.face>0?-1:Math.PI-1,u.face>0?1:Math.PI+1);c.stroke()}
 }
-function skinCorpse(c,K,f){const el=f.max-f.life,t=f.type,q=t==='dragon'?Math.min(1,el*2.2):1,n=12+Math.min(5,Math.floor(el*(t==='dragon'?7:9)));skinShade(c,f.x,f.y+7,t==='grunt'||t==='archer'||t==='zombie'||t==='mage'?15:26,5,.22);skinPut(c,K,f.side,skinOf(K,f.side,t),n,f.x,f.y+8-(t==='dragon'?(1-q*q)*FLY:0),f.face<0,1,0,1,n===17&&el>.75)}
+function skinCorpse(c,K,f){const el=f.max-f.life,t=f.type,q=t==='dragon'?Math.min(1,el*2.2):1,n=12+Math.min(5,Math.floor(el*(t==='dragon'?7:9)));skinShade(c,f.x,f.y+7,t==='grunt'||t==='archer'||t==='zombie'||t==='mage'?15:26,5,.12);skinPut(c,K,f.side,skinOf(K,f.side,t),n,f.x,f.y+8-(t==='dragon'?(1-q*q)*FLY:0),f.face<0,1,0,1,true)}
 /* petites scènes du menu */
 function skinMini(c,K,t,side,x,y,face,walk,atk,z=1,o={}){skinShade(c,x,y+5*z,(t==='cavalry'||t==='catapult'?20:11)*z);skinPut(c,K,side,t,skinFrame(t,{type:t,id:1,atk,walk,moving:!!walk,cd:0,carry:0,face,...o}),x,y+7*z,face<0,z*.92)}
 function skinIcon(c,K,t,sz){const s=skinGet(K,0,skinOf(K,0,t)),f=s.m[t==='dragon'?0:t==='archer'?9:6],k=Math.min((sz+2)/f[2],(sz+2)/f[3]);c.drawImage(s.img,f[0],f[1],f[2],f[3],(sz-f[2]*k)/2,sz-f[3]*k+1,f[2]*k,f[3]*k)}
