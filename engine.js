@@ -248,7 +248,8 @@ function updMage(u,dt){
     u.rc=T.raise;return}
   let foe=1e9,fx=0,fy=0,best=null,bs=0,lead=null;
   for(const e of S.units){if(e.dead||e.type==='peon')continue;if(e.side!==u.side){const d=hyp(e.x-u.x,e.y-u.y);if(d<foe){foe=d;fx=e.x;fy=e.y}}else if(e.type!=='mage'&&e.type!=='dragon'&&!e.flee&&(!lead||(e.x-lead.x)*dir>0))lead=e}
-  if(foe<75&&!(war&&u.cd<=.1)){moveTo(u,u.x-dir*30,u.y+(u.y<fy?-9:9),T.speed,dt);return} /* il fuit le contact */
+  u.esc=foe<(u.esc?120:75); /* une fois en fuite, il prend vraiment ses distances au lieu d'hésiter */
+  if(u.esc&&!(war&&u.cd<=.1)){moveTo(u,u.x-dir*30,u.y+(u.y<fy?-9:9),T.speed,dt);return} /* il fuit le contact */
   if(u.rc<=1.5&&pop(u.side)<MAXPOP){for(const c of C){if(c.side!==u.side)continue;const d=hyp(c.x-u.x,c.y-u.y);if(d>T.sight)continue;const v=1/(60+d);if(v>bs){bs=v;best=c}}
     if(best){if(hyp(best.x-u.x,best.y-u.y)<T.reachDead){if(u.rc<=0){u.face=Math.sign(best.x-u.x)||dir;u.cast=CAST;return}}
       else if(foe>150){moveTo(u,best.x,best.y,T.speed,dt);return}}}

@@ -67,7 +67,7 @@ kbd{font:700 12px/1 "Alegreya Sans",sans-serif;background:#0e0a06;border:1px sol
 #orders button:active{transform:translateY(2px)}#orders button:focus-visible{outline:3px solid #fff}#orders button:disabled{opacity:.45}#orders span{font-size:22px}
 #orders #stA.on{background:linear-gradient(#b8392b,#7c1f16);border-color:#ffb09a;color:#fff}#orders #stD.on{background:linear-gradient(#3a6fc4,#1f4485);border-color:#b4d2ff;color:#fff}
 .hero{margin-top:10px}.who .row{margin-top:0}.who .skins{justify-content:flex-start}@media(min-width:561px) and (min-height:561px){.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:center}.who{display:grid;gap:12px}.hero .camps{margin-top:0}}
-.camps{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.ill .camps{display:grid}.camps button{background:#57592c;border:3px solid var(--line);border-radius:12px;padding:0;overflow:hidden;min-width:0;cursor:pointer}.camps i{display:block;aspect-ratio:300/220;background:url(skins/c-camps.webp?v=4) 0 0/300% 100% no-repeat}.camps b{display:block;padding:5px 2px;background:var(--panel2);font-size:14px;white-space:nowrap}.camps button.on{border-color:var(--gold);box-shadow:0 0 14px rgba(255,200,70,.35)}.camps button.on b{color:var(--gold)}
+.camps{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.ill .camps{display:grid}.camps button{background:#57592c;border:3px solid var(--line);border-radius:12px;padding:0;overflow:hidden;min-width:0;cursor:pointer}.camps i{display:block;aspect-ratio:300/220;background:url(skins/c-camps.webp?v=7) 0 0/300% 100% no-repeat}.camps b{display:block;padding:5px 2px;background:var(--panel2);font-size:14px;white-space:nowrap}.camps button.on{border-color:var(--gold);box-shadow:0 0 14px rgba(255,200,70,.35)}.camps button.on b{color:var(--gold)}
 .skins{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--muted)}.skins button{background:var(--panel2);border:2px solid var(--line);border-radius:8px;min-height:36px;padding:2px 12px;font-weight:700}.skins button.on{border-color:var(--gold);color:var(--gold)}.card .skins{justify-content:flex-start}
 .cas{display:none}.ill .cas{display:block;width:38px;height:38px}.ill #defBtn{grid-template-columns:38px minmax(0,1fr) auto;gap:2px 5px;padding:3px 7px}.ill #defBtn .nm b{white-space:nowrap;font-size:15px}.ill #defBtn small{font-size:12px}.ill #defBtn .ico{display:none}
 .ill #panel{background:linear-gradient(#3b2a19,#2a1d11);border:3px solid #6f522f;box-shadow:inset 0 0 0 1px #1a1109,inset 0 2px 0 rgba(255,220,160,.12),0 6px 18px rgba(0,0,0,.4)}
@@ -252,9 +252,9 @@ html.ph,html.ph body{overflow:hidden;height:100%;margin:0;overscroll-behavior:no
 </div>
 
 <script src="peerjs.min.js"></script>
-<script src="engine.js?v=16"></script>
-<script src="bot.js?v=16"></script>
-<script src="skins.js?v=6"></script>
+<script src="engine.js?v=17"></script>
+<script src="bot.js?v=17"></script>
+<script src="skins.js?v=7"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -902,7 +902,7 @@ addEventListener('beforeunload',e=>{if(net.role==='host'&&net.joined&&!net.left)
 let pool=null,jobId=0,solo=null;const waiting=new Map();
 function makePool(){
   pool=[];const n=clamp((navigator.hardwareConcurrency||4)-2,1,6);
-  try{for(let k=0;k<n;k++){const w=new Worker('worker.js?v=16');w.onmessage=e=>{const f=waiting.get(e.data.id);waiting.delete(e.data.id);if(f)f(e.data.r)};w.onerror=()=>{pool=[];for(const f of waiting.values())f(null);waiting.clear()};pool.push(w)}}catch(e){pool=[]}
+  try{for(let k=0;k<n;k++){const w=new Worker('worker.js?v=17');w.onmessage=e=>{const f=waiting.get(e.data.id);waiting.delete(e.data.id);if(f)f(e.data.r)};w.onerror=()=>{pool=[];for(const f of waiting.values())f(null);waiting.clear()};pool.push(w)}}catch(e){pool=[]}
 }
 function solve(view,i,jobs){
   if(!pool)makePool();
@@ -1030,7 +1030,7 @@ const RULE={
     M_.mage(c,34,66,TEAM[0],1,0,p>.2&&p<.65?.3:0,1.5)},
   river(c,t){c.fillStyle='#b9a26e';c.fillRect(50,0,52,84);c.fillStyle='#3f86a8';c.fillRect(55,0,42,84);c.fillStyle='rgba(200,235,245,.5)';for(let i=0;i<9;i++)c.fillRect(58+i*13%34,(i*19+t*16)%84,9,1.6);
     const p=t*.22%1,x=p<.25?p/.25*56-16:p<.8?40+(p-.25)/.55*60:100+(p-.8)/.2*70;M_.grunt(c,x,62,TEAM[0],1,t*(p<.25||p>.8?13:5),0,1.35)},
-  grunt(c,t){const A=TEAM[0];M_.grunt(c,40,62,A,1,0,0,1.5);M_.shield(c,40,58,A,1);
+  grunt(c,t){const A=TEAM[0];if(SKINS.cur)skinMini(c,SKINS.cur,'gshield',0,40,62,1,0,0,1.5);else M_.grunt(c,40,62,A,1,0,0,1.5);M_.shield(c,40,58,A,1);
     for(let i=0;i<2;i++){const p=(t*.8+i*.5)%1,hit=p>.6,q=(p-.6)/.4;c.save();c.globalAlpha=hit?1-q:1;c.translate(hit?62+q*22:150-p*147,hit?46-Math.sin(q*3)*20:46+i*5);c.rotate(hit?q*7:0);arrowV(c);c.restore()}},
   archer(c,t){const p=t*.7%1;M_.archer(c,28,64,TEAM[0],1,0,p<.2?.2-p:0,1.5);M_.grunt(c,124,64,TEAM[1],-1,t*7,0,1.35);
     if(p<.8){const q=p/.8,x=42+q*74;c.save();c.translate(x,46-Math.sin(q*3.14)*24);c.rotate(Math.PI-Math.cos(q*3.14)*.7);arrowV(c);c.restore()}},
@@ -1073,7 +1073,7 @@ const room=new URLSearchParams(location.search).get('r');
 if(room){$('code').value=room.toUpperCase().slice(0,4);$('joinBtn').classList.add('main');$('hostBtn').classList.remove('main');$('joinBtn').textContent='Rejoindre la partie'}
 fit();newGame('demo');
 requestAnimationFrame(icons2);document.fonts?.ready.then(icons2);
-if(window.TRIADE_TEST){window.SETFOE=f=>setFoe(f);window.CAMPSNOW=()=>[camp,foeCamp,...SKINS.cur.side.map(q=>q.f)]}
+if(window.TRIADE_TEST){window.SETFOE=f=>setFoe(f);window.FRAMEOF=u=>skinFrame(u.type,u);window.CAMPSNOW=()=>[camp,foeCamp,...SKINS.cur.side.map(q=>q.f)]}
 if(window.TRIADE_TEST)window.T={get S(){return S},net,update,newGame,spawn,TYPES,enqueue,price,learn,levelUp,LVCOST,fortify,garrison,pop,get pool(){return pool}};
 requestAnimationFrame(frame);
 }
