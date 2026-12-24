@@ -30,6 +30,10 @@ Une unité immobile et hors combat regagne 3 % de sa vie par seconde.
 
 Le bot Expert joue avec les mêmes règles et le même or que toi, et ne voit que ce qui est visible à l'écran : il estime ton or, tes technologies et tes achats. Pour chaque option, il simule 34 secondes de la suite contre plusieurs réactions possibles, sur plusieurs coeurs du processeur (`bot.js`, `worker.js`).
 
+## Le Siège, 2 contre 1 (`siege.html`)
+
+Trois joueurs, 6 minutes. Le méchant compose ses hordes et choisit le chemin ; chaque défenseur bâtit ses tours sur son chemin (les trois emplacements du centre sont communs) et peut donner de l'or à l'autre. Le méchant gagne si le château tombe avant la fin. La dernière minute et quart est l'assaut final. Les places vides, ou les joueurs déconnectés, sont jouées par l'ordi. Moteur et ordi : `siege.js` (réglages en haut), affichage et réseau : `siege-ui.js`.
+
 Technique : page statique (`index.html`), moteur sans affichage (`engine.js`). L'hôte simule la partie, l'invité reçoit l'état 20 fois par seconde en WebRTC (PeerJS, copie locale dans `peerjs.min.js`). Les réglages sont en haut de `engine.js` (`TYPES`, `TECH`, `LVCOST`, `WELL_GOLD`, `DEF`, `SUDDEN`...). Si le format des messages change, augmenter `VERSION`. À chaque publication, changer aussi le `?v=` des scripts.
 
 Style graphique : « Illustré » (images dans `skins/`, affichage dans `skins.js`) ou « Épuré » (tout en formes vectorielles). Le choix est local à chaque joueur. Trois camps au choix (humains, orcs, morts-vivants), purement visuels ; l'adversaire voit le tien.
