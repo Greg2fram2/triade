@@ -193,6 +193,7 @@ addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.ta
   else if(me===0){if(d)act('u',VK[(+d[2]+9)%10]);else if(k==='arrowup'||k==='arrowdown'){act('goal',k==='arrowup'?1:2);e.preventDefault()}else if(k==='enter'){act('go');e.preventDefault()}else if(k==='backspace')act('x');else if(k==='e')act('ev',0);else if(k==='r')act('ev',1)}
   else if(d&&+d[2]>=1&&+d[2]<=7){const u=AK[+d[2]-1],a=G&&G.al[me];if(a)act(e.shiftKey?'l':!SG.UNLOCK[u]||a.tech>>TKEYS.indexOf(SG.UNLOCK[u])&1?'u':'t',u)}else if(k==='d')act('st','def');else if(k==='s')act('st','aide');else if(k==='a')act('st','atk');else if(k===' '){arm=arm==='pow'?null:'pow';uiKey='';e.preventDefault()}});
 /* ---- réseau : un hôte, jusqu'à deux invités ---- */
+window.jeuOccupe=()=>!!net.role;
 const PRE='triade-siege2-',VERSION=3,SNAP=.066,DELAY=.14,TIMEOUT=7000;
 const PEER_OPTS=window.PEER_OPTS||{config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'}};
 const net={role:null,peer:null,conn:null,code:'',me:'',token:'',last:0,left:'',joined:false,retry:0,msg:'',snaps:[],rt:0,acc:0};
