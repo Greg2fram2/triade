@@ -3,7 +3,7 @@
 const SG=(()=>{
 const WAVES=8,FIRST=24,GAP=33,LASTCALL=55, /* vagues, première vague, intervalle ; après la dernière, temps à tenir */
  CX=150,CY=[0,132,360],GX=1072,GY=250,HPC=1300,HPP=6000,CAPA=30,CAPV=75,TOP=62,BOT=432,
- PTS=n=>8+n*4, /* points du méchant pour la vague n (0 = première) */
+ PTS=n=>8+n*3.3, /* points du méchant pour la vague n (0 = première) */
  REFUND=.03;     /* points gagnés par pièce d'ennemi tuée */
 /* troupes du méchant : t = unité de base (comportement), w = première vague où elle est disponible, p = points */
 const V={
@@ -63,7 +63,7 @@ function damage(u,n,src,own){
   if(u.side){if(own)S.kills[own]++}else{const p=((u.t==='zombie'?20:D(u.k).g+D(u.k).wd))*REFUND;S.pts+=p;S.kills[0]++}}
 function hitCastle(i,n){const a=S.al[i];if(!a.alive)return;a.hp-=n;a.hurt=S.t;ev('h',i,ri(n));
   if(a.hp<=0){a.hp=0;a.alive=false;ev('fall',i);S.pts+=6;for(const u of S.units)if(u.side===1&&u.goal===i)u.goal=3-i;if(!S.al[3-i].alive)finish(0)}}
-function hitPortal(n,own){S.loot=(S.loot||0)+n;if(S.loot>=120&&own){S.loot=0;S.al[own].gold+=10;ev('g',ri(GX-20),ri(GY-60),10,own,1)}S.ph=Math.max(0,S.ph-n);ev('hp',ri(n));if(S.ph<=0)finish(1)}
+function hitPortal(n,own){n*=Math.min(1,.4+.1*S.wave); /* le portail s'affaiblit de vague en vague */ S.loot=(S.loot||0)+n;if(S.loot>=120&&own){S.loot=0;S.al[own].gold+=10;ev('g',ri(GX-20),ri(GY-60),10,own,1)}S.ph=Math.max(0,S.ph-n);ev('hp',ri(n));if(S.ph<=0)finish(1)}
 function finish(w){if(S.over)return;S.over=true;S.win=w;ev('end')}
 /* ---- voir et viser ---- */
 const fog=()=>S.evt.brume>0;
