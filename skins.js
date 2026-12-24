@@ -13,7 +13,7 @@ function skinRed(img,wat){ /* wat : garder l'eau des douves */
   g.putImageData(D,0,0);return c;
 }
 /* une planche, aux couleurs d'un côté (0 bleu, 1 rouge). Les images de mort sont gardées en gris : on ne confond pas un corps avec un vivant */
-const skinUrl=(f,p)=>'skins/'+f+'-'+p+'.webp?v=8';
+const skinUrl=(f,p)=>'skins/'+f+'-'+p+'.webp?v=9';
 function skinSheet(f,p,side){const k=f+p+side,m=SKINS.data[f][p];return SKINS.cache[k]||(SKINS.cache[k]=new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const img=side&&p!=='decor'?skinRed(i,p==='castle'):i,q={img,m};
   if(m.length===18){let w=0,h=0;const at=[];for(let i=12;i<18;i++){at[i]=w;w+=m[i][2];h=Math.max(h,m[i][3])}const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});for(let i=12;i<18;i++)g.drawImage(img,m[i][0],m[i][1],m[i][2],m[i][3],at[i],0,m[i][2],m[i][3]);
     const I=g.getImageData(0,0,w,h),d=I.data;for(let i=0;i<d.length;i+=4)if(d[i+3]){const l=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)*.72+22;d[i]=l*1.01;d[i+1]=l;d[i+2]=l*.98}g.putImageData(I,0,0);q.dead=c;q.at=at}ok(q)};
@@ -152,7 +152,7 @@ function skinBg(K,M,out){
   l.globalCompositeOperation='source-over';b.drawImage(O.c,0,0,W*2,H*2);b.scale(2,2);
   const at=(F,x,y)=>F[Math.max(0,Math.min(H-1,y|0))*W+Math.max(0,Math.min(W-1,x|0))];
   /* touffes, serrées au bord des chemins ; cailloux sur la terre ; quelques fleurs */
-  const tuft=(x,y,s)=>{for(const[col,o]of[['rgba(38,42,16,.6)',.8],['rgba(128,132,62,.85)',0]]){b.strokeStyle=col;b.lineWidth=1.1;b.lineCap='round';for(const a of[-.7,-.25,.2,.65]){b.beginPath();b.moveTo(x+a*2+o,y+o);b.quadraticCurveTo(x+a*s*.5+o,y-s*.6,x+a*s+o,y-s*(1.05-Math.abs(a)*.4)+o);b.stroke()}}};
+  const tuft=(x,y,s)=>{for(const[col,o]of M.tuft||[['rgba(38,42,16,.6)',.8],['rgba(128,132,62,.85)',0]]){b.strokeStyle=col;b.lineWidth=1.1;b.lineCap='round';for(const a of[-.7,-.25,.2,.65]){b.beginPath();b.moveTo(x+a*2+o,y+o);b.quadraticCurveTo(x+a*s*.5+o,y-s*.6,x+a*s+o,y-s*(1.05-Math.abs(a)*.4)+o);b.stroke()}}};
   for(let i=0;i<5200;i++){const x=R()*W,y=R()*H,d=at(dirt,x,y);if(at(wat,x,y)>0)continue;if(d>.04&&d<.5?R()<.8:d<=.04&&R()<.035)tuft(x,y,2.6+R()*2.6)}
   for(let i=0;i<420;i++){const x=R()*W,y=R()*H;if(at(dirt,x,y)<.9||at(wat,x,y)>0)continue;const s=.7+R()*R()*2.6;b.fillStyle='rgba(30,22,12,.5)';b.beginPath();b.ellipse(x+s*.6,y+s*.4,s*1.3,s*.7,0,0,7);b.fill();b.fillStyle=R()<.5?'#a08e74':'#8a7860';b.beginPath();b.ellipse(x,y,s*1.15,s*.75,R(),0,7);b.fill();b.fillStyle='rgba(225,208,176,.45)';b.beginPath();b.ellipse(x-s*.3,y-s*.25,s*.5,s*.3,0,0,7);b.fill()}
   for(let i=0;i<26;i++){const x=R()*W,y=R()*H;if(at(dirt,x,y)>.02||at(wat,x,y)>0)continue;b.fillStyle=R()<.6?'rgba(226,220,190,.8)':'rgba(214,180,84,.8)';for(let k=0;k<4;k++){b.beginPath();b.arc(x+R()*11,y+R()*6,.8,0,7);b.fill()}}

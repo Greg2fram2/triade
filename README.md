@@ -32,7 +32,7 @@ Le bot Expert joue avec les mêmes règles et le même or que toi, et ne voit qu
 
 ## Le Siège, 2 contre 1 (`siege.html`)
 
-Trois joueurs, 6 minutes. Le méchant compose ses hordes et choisit le chemin ; chaque défenseur bâtit ses tours sur son chemin (les trois emplacements du centre sont communs) et peut donner de l'or à l'autre. Le méchant gagne si le château tombe avant la fin. La dernière minute et quart est l'assaut final. Les places vides, ou les joueurs déconnectés, sont jouées par l'ordi. Moteur et ordi : `siege.js` (réglages en haut), affichage et réseau : `siege-ui.js`.
+Trois joueurs. À gauche, deux châteaux alliés : paysans, or, bois, troupes et améliorations comme au 1 contre 1, avec trois ordres (défendre, aider l'autre château, attaquer le portail), un don d'or et une pluie de feu. À droite, le méchant répartit ses points entre dix unités pour chacune de ses 8 vagues, vise un des deux châteaux et déclenche les deux événements de la carte. De petites unités sortent sans arrêt du portail. Les alliés gagnent s'ils tiennent les 8 vagues ou détruisent le portail, le méchant si les deux châteaux tombent. Les places vides, ou les joueurs déconnectés, sont jouées par l'ordi. Moteur et ordi : `war.js` (réglages en haut), affichage et réseau : `siege-ui.js`.
 
 Technique : page statique (`index.html`), moteur sans affichage (`engine.js`). L'hôte simule la partie, l'invité reçoit l'état 20 fois par seconde en WebRTC (PeerJS, copie locale dans `peerjs.min.js`). Les réglages sont en haut de `engine.js` (`TYPES`, `TECH`, `LVCOST`, `WELL_GOLD`, `DEF`, `SUDDEN`...). Si le format des messages change, augmenter `VERSION`. À chaque publication, changer aussi le `?v=` des scripts.
 
