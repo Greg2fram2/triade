@@ -16,7 +16,7 @@
 body{margin:0;background:radial-gradient(ellipse at top,#2b2114 0%,var(--bg) 70%);color:var(--ink);font:16px/1.4 "Alegreya Sans",system-ui,sans-serif;min-height:100vh;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #wrap{max-width:1240px;margin:0 auto;padding:10px 16px 20px;user-select:none;-webkit-user-select:none}
-#top{display:grid;grid-template-columns:1fr 1fr auto 1.2fr auto;gap:14px;align-items:center;margin-bottom:8px}.hb{display:grid;gap:3px}.hb b{font-size:14px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.h0 b{text-align:right}
+#top{display:grid;grid-template-columns:1fr 1fr auto 1.2fr auto;gap:14px;align-items:center;margin-bottom:8px}#tb{display:flex;gap:6px}#mb{min-width:46px;white-space:nowrap}.hb{display:grid;gap:3px}.hb b{font-size:14px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.h0 b{text-align:right}
 .bar{height:12px;background:#0b0805;border:2px solid #6f522f;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:linear-gradient(#7fb0ff,#2f6bd6)}.h2 .bar i{background:linear-gradient(#ffd76a,#c98a12)}.h0 .bar i{background:linear-gradient(#ff8a70,#a82a1c);margin-left:auto}
 #cl{display:grid;justify-items:center;line-height:1}#wv{font-weight:800;color:var(--gold);font-size:14px;white-space:nowrap}#clock{font:700 25px/1.05 Cinzel,serif;font-variant-numeric:tabular-nums}#clock.last{color:#ff7a5c}
 .sm{min-height:32px!important;padding:2px 12px!important;font-size:14px!important}
@@ -66,7 +66,7 @@ html.ph,html.ph body{overflow:hidden;height:100%;margin:0;overscroll-behavior:no
     <div class="hb h2"><b id="nm2"></b><div class="bar"><i id="hp2"></i></div></div>
     <div id="cl"><span id="wv"></span><span id="clock"></span></div>
     <div class="hb h0"><b id="nm0"></b><div class="bar"><i id="hp0"></i></div></div>
-    <button class="go sm" id="pb">Pause</button>
+    <div id="tb"><button class="go sm" id="mb" aria-label="Volume de la musique"></button><button class="go sm" id="pb">Pause</button></div>
   </div>
   <div id="stage"><canvas id="cv" aria-label="Champ de bataille"></canvas>
     <div id="ov">
@@ -98,8 +98,9 @@ html.ph,html.ph body{overflow:hidden;height:100%;margin:0;overscroll-behavior:no
 </div>
 <script src="engine.js?v=17"></script>
 <script src="skins.js?v=9"></script>
-<script src="war.js?v=2"></script>
+<script src="war.js?v=3"></script>
 <script src="peerjs.min.js"></script>
-<script src="siege-ui.js?v=2"></script>
+<script src="musique.js?v=1"></script>
+<script src="siege-ui.js?v=3"></script>
 </body>
 </html>

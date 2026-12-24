@@ -3,7 +3,7 @@
 const SG=(()=>{
 const WAVES=8,FIRST=24,GAP=33,LASTCALL=55, /* vagues, première vague, intervalle ; après la dernière, temps à tenir */
  CX=150,CY=[0,132,360],GX=1072,GY=250,HPC=1300,HPP=6000,CAPA=30,CAPV=75,TOP=62,BOT=432,
- PTS=n=>8+n*3.3, /* points du méchant pour la vague n (0 = première) */
+ PTS=n=>8+n*2.5, /* points du méchant pour la vague n (0 = première) */
  REFUND=.03;     /* points gagnés par pièce d'ennemi tuée */
 /* troupes du méchant : t = unité de base (comportement), w = première vague où elle est disponible, p = points */
 const V={
@@ -25,7 +25,11 @@ const Z={name:'Zombie',t:'zombie',hp:85,dmg:9,cd:.85,sp:50,st:1};
 const KIND=[...VK,...AK,'zomb'],D=k=>V[k]||A[k]||Z;
 /* déblocages et améliorations des alliés, château : mêmes prix qu'au 1 contre 1 */
 const UNLOCK={archer:'tir',catapult:'tir',cavalry:'cav',dragon:'drake',mage:'necro'};
-const CASTLES=[{r:225,n:1,cd:1.35},{g:90,w:70,r:232,n:2,cd:1.5},{g:150,w:130,r:240,n:3,cd:1.45}],CDMG=42,CUP=350;
+/* améliorations très chères : impossible de tout prendre, chaque allié doit se spécialiser */
+const TECHC={tir:[120,70],cav:[190,90],drake:[320,230],necro:[180,120]},LVC={peon:[280,170],grunt:[230,130],archer:[230,150],catapult:[260,200],cavalry:[240,140],dragon:[360,280],mage:[270,200]};
+/* or : prime par ennemi tué, et tas qui apparaissent sur la carte [chance, montant, taille] */
+const BOUNTY=p=>Math.round(2+p*1.5),PILES=[[.58,40,0],[.31,90,1],[.11,240,2]],PLIFE=26;
+const CASTLES=[{r:225,n:1,cd:1.35},{g:170,w:130,r:232,n:2,cd:1.5},{g:320,w:260,r:240,n:3,cd:1.45}],CDMG=42,CUP=350;
 const RAIN={cd:50,r:66,dmg:95},GIFT=50;
 /* cartes : chacune a ses deux événements perturbateurs */
 const EV={crue:{name:'Crue',d:11,txt:'la rivière déborde'},brume:{name:'Brouillard',d:14,txt:'les tirs portent moins loin'},meteo:{name:'Météores',d:5,txt:'il pleut du feu'},seisme:{name:'Séisme',d:7,txt:'tout le monde vacille, tours muettes'},blizz:{name:'Blizzard',d:13,txt:'les alliés gèlent sur place'},morts:{name:'Réveil des morts',d:1.5,txt:'les tombes s\'ouvrent'}};
@@ -45,8 +49,8 @@ function genMap(key,seed){
 function make(n,key='vallee',seed){
   seed=seed??Math.floor(Math.random()*2**31);const map=genMap(key,seed);
   S={n,key,seed,map,t:0,count:3,over:false,win:-1,ph:HPP,pcd:0,units:[],corpses:[],shots:[],ev:[],uid:0,nodes:map.nodes.map(o=>o.amt),well:{full:false,next:22},
-   pts:PTS(0),wave:0,next:FIRST,plan:[],prev:[],goal:1,flow:0,evt:{},evcd:[18,30],evlock:0,rocks:[],kills:[0,0,0],
-   al:[null,1,2].map((_,i)=>i?{i,gold:140,wood:90,tech:0,lv:0,def:0,hp:HPC,max:HPC,cd:0,alive:true,stance:'def',harv:1,train:[],rain:22,think:R(),hurt:0}:null)};
+   pts:PTS(0),wave:0,next:FIRST,plan:[],prev:[],goal:1,flow:0,evt:{},evcd:[18,30],evlock:0,rocks:[],piles:[],pnext:9,pid:0,kills:[0,0,0],
+   al:[null,1,2].map((_,i)=>i?{i,gold:140,wood:90,tech:0,lv:0,def:0,hp:HPC,max:HPC,cd:0,alive:true,stance:'def',harv:1,train:[],rain:22,won:0,think:R(),hurt:0}:null)};
   for(const i of[1,2]){for(let k=0;k<4;k++)spawn('peon',i);spawn('grunt',i);spawn('grunt',i)}
   return S}
 const home=i=>S.al[i].alive?i:3-i; /* château tombé : on se replie chez l'allié */
@@ -60,7 +64,8 @@ function damage(u,n,src,own){
   if(u.dead||u.t==='peon')return;u.calm=0;if(u.shield&&(src==='arrow'||src==='rock')){n*=src==='rock'?SHIELD_ROCK:SHIELD;ev('s','tink')}
   u.hp-=n;if(u.hp>0)return;u.dead=true;const last=u.k==='zomb'||u.t==='mage'||u.t==='catapult'||u.k==='gob';
   if(!last)S.corpses.push({side:u.side,x:u.x,y:u.y,t:CORPSE});ev('d',ri(u.x),ri(u.y),KIND.indexOf(u.k),u.face,u.own,lv2(u.own,u.k)?1:0);
-  if(u.side){if(own)S.kills[own]++}else{const p=((u.t==='zombie'?20:D(u.k).g+D(u.k).wd))*REFUND;S.pts+=p;S.kills[0]++}}
+  if(u.side){if(own){S.kills[own]++;const g=u.k==='zomb'?1:BOUNTY(D(u.k).p);earn(own,g,u.x,u.y-20)}}else{const p=((u.t==='zombie'?20:D(u.k).g+D(u.k).wd))*REFUND;S.pts+=p;S.kills[0]++}}
+function earn(i,n,x,y){S.al[i].gold+=n;S.al[i].won+=n;ev('g',ri(x),ri(y),n,i,1)}
 function hitCastle(i,n){const a=S.al[i];if(!a.alive)return;a.hp-=n;a.hurt=S.t;ev('h',i,ri(n));
   if(a.hp<=0){a.hp=0;a.alive=false;ev('fall',i);S.pts+=6;for(const u of S.units)if(u.side===1&&u.goal===i)u.goal=3-i;if(!S.al[3-i].alive)finish(0)}}
 function hitPortal(n,own){n*=Math.min(1,.4+.1*S.wave); /* le portail s'affaiblit de vague en vague */ S.loot=(S.loot||0)+n;if(S.loot>=120&&own){S.loot=0;S.al[own].gold+=10;ev('g',ri(GX-20),ri(GY-60),10,own,1)}S.ph=Math.max(0,S.ph-n);ev('hp',ri(n));if(S.ph<=0)finish(1)}
@@ -104,9 +109,16 @@ function siegeHit(u,i){const d=D(u.k),n=d.dmg*(d.st||1)*(u.own?1:1+.03*S.wave);u
   if(u.t==='catapult'){u.root=1.3;const dur=Math.max(.75,hyp(x-u.x,y-u.y)/210);S.shots.push({t:dur,castle:i,n,own:u.own,r:0});ev('r',ri(u.x),ri(u.y-22),x+(i?-20:20),y,+dur.toFixed(2))}
   else if(shooter(u.t)){const dur=hyp(x-u.x,y-u.y)/400;S.shots.push({t:dur,castle:i,n,own:u.own,r:0});ev('a',ri(u.x),ri(u.y-14),x+(i?-12:12),ri(y+(R()-.5)*30),+dur.toFixed(2),u.t==='mage'?1:0)}
   else{ev('s','hit');i?hitCastle(i,n):hitPortal(n,u.own)}}
+/* ---- tas d'or : on y envoie quelqu'un en touchant le tas ; ceux qui attaquent en ramassent au passage ---- */
+function newPile(){const M=S.map;let q=R(),k=PILES[0];for(const P of PILES){if((q-=P[0])<=0){k=P;break}}
+  for(let n=0;n<40;n++){const x=(k[2]===2?620:400)+R()*(k[2]===2?280:440),y=80+R()*330;if([...M.nodes,...M.rocks,...M.bushes].some(o=>hyp(o.x-x,o.y-y)<o.r+26)||M.rivers.some(v=>Math.abs(v.x-x)<v.w/2+24)||M.well&&hyp(M.well.x-x,M.well.y-y)<60||S.piles.some(o=>hyp(o.x-x,o.y-y)<90))continue;
+    S.piles.push({id:++S.pid,x:ri(x),y:ri(y),n:k[1],z:k[2],t:PLIFE+k[2]*4});ev('pile',ri(x),ri(y),k[2]);return}}
+function fetchPile(i,id){const p=S.piles.find(p=>p.id===id);if(!p)return false;const L=S.units.filter(u=>u.own===i&&!u.dead&&!u.hide&&u.t!=='catapult'&&u.t!=='mage'&&u.t!=='zombie'&&!u.quest);
+  const s=u=>hyp(u.x-p.x,u.y-p.y)/D(u.k).sp+(u.t==='peon'?9:0);L.sort((a,b)=>s(a)-s(b));const T=L.slice(0,L.length&&L[0].t==='peon'?1:p.z===2?3:2);for(const u of T)if(T[0].t==='peon'||u.t!=='peon'){u.quest=id;u.tg=null}return T.length>0}
+function quest(u,dt){const p=S.piles.find(p=>p.id===u.quest);if(!p){u.quest=0;return false}move(u,p.x,p.y,D(u.k).sp,dt);return true}
 /* ---- soldats des deux camps ---- */
 function soldier(u,dt){
-  if(u.root>0){u.root-=dt;return}const d=D(u.k),rg=reach(u);u.look-=dt;
+  if(u.root>0){u.root-=dt;return}const d=D(u.k),rg=reach(u);if(u.quest&&!(u.tg&&!u.tg.dead&&near2(u,u.tg,rg+22))){u.look-=dt;if(u.look<=0){u.look=.2;u.tg=findTarget(u)}if(quest(u,dt))return}u.look-=dt;
   if(u.look<=0||u.tg&&u.tg.dead){u.look=.16+R()*.08;u.tg=findTarget(u)}const t=u.tg;
   if(t){const q=hyp(t.x-u.x,t.y-u.y),bk=u.side?1:-1;
     if(u.t==='catapult'&&q<112)move(u,u.x+bk*30,u.y+(u.y<t.y?-10:10),d.sp*.6,dt);
@@ -118,7 +130,7 @@ function soldier(u,dt){
     /* d'abord en largeur vers son côté de la carte, puis droit sur le château */
     const far=u.x-CX,ly=CY[g]+14+u.py*(far>260?130:60);move(u,far>200?u.x-90:CX,far>200?u.y+clamp(ly-u.y,-70,70):ty,d.sp,dt);return}
   const a=S.al[u.own];
-  if(a.stance==='atk'){const ty=clamp(u.y,GY-34,GY+34),q=hyp(Math.max(0,GX-u.x),u.y-ty);if(q<=rg){if(u.cd<=0)siegeHit(u,0);return}
+  if(a.stance==='atk'){if(u.t!=='catapult'&&!u.quest)for(const p of S.piles)if(near2(u,p,130)){u.quest=p.id;break}const ty=clamp(u.y,GY-34,GY+34),q=hyp(Math.max(0,GX-u.x),u.y-ty);if(q<=rg){if(u.cd<=0)siegeHit(u,0);return}
     if(S.map.well&&S.well.full&&u.t!=='catapult'&&near2(u,S.map.well,160)){move(u,S.map.well.x,S.map.well.y,d.sp,dt);return}
     move(u,GX-u.x>200?u.x+90:GX,GX-u.x>200?u.y+clamp(GY+u.py*170-u.y,-45,45):ty,d.sp,dt);return}
   const[px,py]=post(u),tol=u.still>0?20:8;if(Math.abs(px-u.x)>tol||Math.abs(py-u.y)>tol)move(u,px,py,d.sp,dt);else u.face=1}
@@ -137,9 +149,10 @@ function pick(u){const a=S.al[u.own],h=home(u.own),N=S.map.nodes;let wood=0,n=1,
   const best=k=>{let b=-1,bd=1e9;N.forEach((q,i)=>{if(q.k!==k||S.nodes[i]<=0||threat(q.x,q.y,CLEAR-20))return;const d=hyp(q.x-CX,q.y-CY[h]);if(d<bd){bd=d;b=i}});return b};
   let w=wood<HARV_W[a.harv]*n-.3?'w':'g',b=best(w);if(b<0){w=w==='g'?'w':'g';b=best(w)}u.job=w;u.node=b}
 function peon(u,dt){const a=S.al[u.own],h=home(u.own),hy=CY[h]+24+u.py*30,sp=A.peon.sp,at=near2(u,{x:CX+12,y:hy},20);u.working=false;
-  if(u.carry&&at){if(u.carry===1)a.gold+=u.load;else a.wood+=u.load;ev('g',ri(u.x),ri(u.y-24),u.load,u.own,u.carry);u.carry=0;u.node=-1}
+  if(u.carry&&at){if(u.carry===1){a.gold+=u.load;a.won+=u.load}else a.wood+=u.load;ev('g',ri(u.x),ri(u.y-24),u.load,u.own,u.carry);u.carry=0;u.node=-1}
   if(u.hide>0){u.hide-=dt;if(u.hide>0)return;if(threat(CX,CY[h],CLEAR)){u.hide=.4;return}pick(u);if(u.node<0){u.hide=.6;return}u.scared=false}
   if(!u.scared&&threat(u.x,u.y,FEAR-15)){u.scared=true;u.work=0}
+  if(u.scared)u.quest=0;else if(u.quest&&quest(u,dt))return;
   if(u.scared){if(at)u.hide=HIDE;else move(u,CX+12,hy,sp*2.1,dt);return}
   if(u.carry){move(u,CX+12,hy,sp,dt);return}
   if(u.node===WELL){if(S.well.full){move(u,S.map.well.x,S.map.well.y,sp,dt);return}u.node=-1}
@@ -166,11 +179,12 @@ function act(i,a,v,w){if(S.over||S.count>0)return false;
     if(a==='ev')return event(v);return false}
   const s=S.al[i];if(!s)return false;
   if(a==='u'){const d=A[v];if(!AK.includes(v)||!open(s,v)||count(i)>=CAPA||!pay(s,d.g,d.wd))return false;s.train.push([v,TYPES[v].train]);return true}
-  if(a==='t'){const k=UNLOCK[v],T=TECH[k];if(!T||open(s,v)||!pay(s,T.g,T.w))return false;s.tech|=1<<TKEYS.indexOf(k);ev('up',i);return true}
-  if(a==='l'){if(!AK.includes(v)||!open(s,v)||lv2(i,v)||!pay(s,...LVCOST[v]))return false;s.lv|=1<<AK.indexOf(v);if(v==='grunt')for(const u of S.units)if(u.own===i&&u.k===v){u.hp*=LV2.hp;u.max*=LV2.hp}ev('up',i);return true}
+  if(a==='t'){const k=UNLOCK[v],T=TECHC[k];if(!T||open(s,v)||!pay(s,...T))return false;s.tech|=1<<TKEYS.indexOf(k);ev('up',i);return true}
+  if(a==='l'){if(!AK.includes(v)||!open(s,v)||lv2(i,v)||!pay(s,...LVC[v]))return false;s.lv|=1<<AK.indexOf(v);if(v==='grunt')for(const u of S.units)if(u.own===i&&u.k===v){u.hp*=LV2.hp;u.max*=LV2.hp}ev('up',i);return true}
   if(a==='c'){const c=CASTLES[s.def+1];if(!s.alive||!c||!pay(s,c.g,c.w))return false;s.def++;s.hp+=CUP;s.max+=CUP;ev('up',i);return true}
   if(a==='st'&&['def','aide','atk'].includes(v)){s.stance=v;for(const u of S.units)if(u.own===i)u.look=0;return true}
   if(a==='h'&&[0,1,2].includes(v)){s.harv=v;for(const u of S.units)if(u.own===i&&u.t==='peon'&&!u.carry&&u.node!==WELL&&!u.hide){u.node=-1;u.work=0}return true}
+  if(a==='pile')return fetchPile(i,v);
   if(a==='gift'){const n=Math.min(GIFT,Math.floor(s.gold));if(n<1)return false;s.gold-=n;S.al[3-i].gold+=n;ev('gift',i,n);return true}
   if(a==='pow'&&Number.isFinite(v)&&Number.isFinite(w)){if(s.rain>0)return false;s.rain=RAIN.cd;ev('f',ri(v),ri(w));S.shots.push({t:.75,x:v,y:w,n:RAIN.dmg,own:i,side:0,r:RAIN.r,sky:1});return true}
   return false}
@@ -182,11 +196,13 @@ function step(dt){
   if(S.wave>=WAVES&&S.next<LASTCALL-6&&!S.units.some(u=>u.side&&!u.dead)){finish(1);return}
   /* petites unités, sans arrêt */
   if(S.wave<WAVES){S.flow-=dt;if(S.flow<=0){S.flow=Math.max(1.9,3.9-S.wave*.25);if(count(0)<CAPV){const u=spawn(R()<.65||S.wave<2?'gob':'sque',0);u.goal=S.uid%4?S.goal:3-S.goal;if(!S.al[u.goal].alive)u.goal=S.goal}}}
-  for(const i of[1,2]){const a=S.al[i];a.gold+=BASE_INC*.55*(1+S.t/150)*dt;a.wood+=1*dt;a.rain=Math.max(0,a.rain-dt);
+  for(const i of[1,2]){const a=S.al[i];{const g=BASE_INC*.55*(1+S.t/150)*dt;a.gold+=g;a.won+=g}a.wood+=1*dt;a.rain=Math.max(0,a.rain-dt);
     for(const q of a.train)q[1]-=dt;a.train=a.train.filter(q=>{if(q[1]>0)return true;spawn(q[0],i);return false});
     if(a.alive){a.cd-=dt*(1+GARRISON*S.units.reduce((n,u)=>n+(u.own===i&&u.hide>0),0));if(a.cd<=0&&!(S.evt.seisme>0)){const c=CASTLES[a.def],r=c.r*(fog()?.7:1),L=S.units.filter(e=>e.side&&!e.dead&&near2(e,{x:CX-20,y:CY[i]+10},r)).sort((p,q)=>p.x-q.x);if(L.length){a.cd=c.cd;for(let n=0;n<c.n;n++)shot(CX-58+n*34,CY[i]-52,L[n%L.length],CDMG,i,2)}}}}
   S.pcd-=dt;if(S.pcd<=0){const L=S.units.filter(e=>!e.side&&!e.dead&&e.t!=='peon'&&near2(e,{x:GX+20,y:GY},205));if(L.length){S.pcd=1;for(let n=0;n<3;n++)shot(GX+34,GY-60,L[Math.floor(R()*L.length)],40,0,3)}}
   if(S.map.well){const w=S.map.well;if(!S.well.full){if(S.t>=S.well.next){S.well.full=true;ev('well',1)}}else for(const u of S.units)if(!u.dead&&!u.hide&&near2(u,w,34)){S.well.full=false;S.well.next=S.t+20+R()*22;if(u.own)S.al[u.own].gold+=150;else S.pts+=4;ev('well',0,u.own);break}}
+  S.pnext-=dt;if(S.pnext<=0){S.pnext=10+R()*7;if(S.piles.length<4)newPile()}
+  for(const p of S.piles){p.t-=dt;for(const u of S.units)if(u.own&&!u.dead&&!u.hide&&near2(u,p,24)){p.t=-1;ev('loot',p.x,p.y,p.n,u.own);S.al[u.own].gold+=p.n;S.al[u.own].won+=p.n;break}}S.piles=S.piles.filter(p=>p.t>0);
   for(const m of S.rocks){m.t-=dt;if(m.t<=.8&&!m.x){const L=S.units.filter(u=>u.own&&!u.hide&&(m.j%3||u.t!=='peon')&&Math.abs(u.y-CY[S.goal])<130),q=L.length&&m.j%4?L[Math.floor(R()*L.length)]:{x:230+R()*330,y:CY[S.goal]+(R()-.5)*190};m.x=q.x+(R()-.5)*50;m.y=clamp(q.y+(R()-.5)*40,TOP,BOT);ev('me',ri(m.x),ri(m.y))}
     if(m.t<=0)for(const u of S.units)if(u.own&&!u.dead&&near2(u,m,44)){if(u.t==='peon'){u.scared=true;u.work=0;u.carry=0}else{damage(u,46,'fire',0);u.stun=Math.max(u.stun,.4)}}}
   S.rocks=S.rocks.filter(m=>m.t>0);
@@ -215,11 +231,13 @@ function bot(i,dt){if(S.over||S.count>0)return;
   for(const u of S.units){if(u.own===i){if(u.k!=='zomb')c[u.k]++;if(u.t!=='peon')n++}else if(u.side){e[u.t]=(e[u.t]||0)+1;foe+=V[u.k]?V[u.k].p:1;if(near2(u,{x:CX+60,y:CY[home(i)]},330))close+=V[u.k]?V[u.k].p:1;if(near2(u,{x:CX+60,y:CY[home(3-i)]},330))on+=V[u.k]?V[u.k].p:1}}
   a.stance=close>4?'def':on>close+6?'aide':n>=14&&foe<n*.7&&S.next>14?'atk':a.stance==='atk'&&foe<n*1.8?'atk':'def';
   if(a.rain<=0){let b=null,bs=4;for(const u of S.units)if(u.side){const v=S.units.reduce((s,o)=>s+(o.side&&near2(o,u,58)?Math.min(5,(V[o.k]||{p:1}).p):0),0);if(v>bs){bs=v;b=u}}if(b)act(i,'pow',b.x-10,b.y)}
+  if(close<5)for(const p of S.piles)if(p.t>6&&!S.units.some(u=>u.quest===p.id)&&R()<.5){act(i,'pile',p.id);break}
+  a.spec=a.spec||['grunt','archer','cavalry','archer'][Math.floor(R()*4)];
   a.harv=a.wood<60?1:a.wood>200?0:1;
   if(c.peon<Math.min(9,5+S.t/25)&&close<6){act(i,'u','peon');return}
-  const want=(e.dragon||0)>0||c.archer<c.grunt*.9?'archer':c.cavalry<2&&S.t>60?'cavalry':(e.grunt||0)>7&&c.catapult<2?'catapult':S.t>130&&c.dragon<2?'dragon':c.mage<1&&S.t>90?'mage':'grunt';
+  const want=S.t>70&&n>8&&!open(a,a.spec)?a.spec:(e.dragon||0)>0||c.archer<c.grunt*.9?'archer':c.cavalry<2&&S.t>60?'cavalry':(e.grunt||0)>7&&c.catapult<2?'catapult':S.t>130&&c.dragon<2?'dragon':c.mage<1&&S.t>90?'mage':'grunt';
   if(!open(a,want)){if(!act(i,'t',want)&&(close>0||a.gold>190))act(i,'u','grunt');return}
-  if(S.t>50&&a.def<1&&act(i,'c'))return;if(S.t>140&&a.def<2&&a.gold>170&&act(i,'c'))return;
-  if(c.grunt>=4&&act(i,'l','grunt'))return;if(c.archer>=4&&act(i,'l','archer'))return;
+  if(open(a,a.spec)&&!lv2(i,a.spec)&&n>=9){if(act(i,'l',a.spec))return;if(close<4&&S.t>55)return}
+  else if(S.t>120&&a.def<1&&n>=10&&!act(i,'c')&&close<4)return;
   if(!act(i,'u',want)&&a.gold>140)act(i,'u','grunt')}
-return{WAVES,FIRST,GAP,LASTCALL,CX,CY,GX,GY,HPC,HPP,CAPA,V,VK,A,AK,KIND,D,UNLOCK,CASTLES,RAIN,GIFT,EV,MAPS,EVCD,PTS,genMap,make,act,step,bot,count,spawn,home,get S(){return S},set S(v){S=v}}})();
+return{WAVES,FIRST,GAP,LASTCALL,CX,CY,GX,GY,HPC,HPP,CAPA,V,VK,A,AK,KIND,D,UNLOCK,CASTLES,TECHC,LVC,PLIFE,RAIN,GIFT,EV,MAPS,EVCD,PTS,genMap,make,act,step,bot,count,spawn,home,get S(){return S},set S(v){S=v}}})();
